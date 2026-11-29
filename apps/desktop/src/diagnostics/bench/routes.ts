@@ -1,4 +1,4 @@
-import type { PortStats } from "@repo/port-fetch";
+import type { PortStats } from "@electron-webhost/port-fetch";
 
 /** Where the benchmark's own endpoints live; nothing in the web app uses this prefix. */
 export const BENCH_PREFIX = "/__bench/";

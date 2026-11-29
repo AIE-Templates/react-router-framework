@@ -8,7 +8,7 @@ import {
   installCookieWorkerIpc,
   type CookieIpcOptions,
 } from "@electron-webhost/cookies/main";
-import type { PortFetch } from "@repo/port-fetch";
+import type { PortFetch } from "@electron-webhost/port-fetch";
 import {
   DESKTOP_PREFS_IPC,
   PRODUCT_HEADER_HEIGHT,

@@ -1,5 +1,5 @@
 import { CookieStoreLookupError } from "@electron-webhost/cookies/main";
-import { PortBusyError, PortClosedError, PortFetchTimeoutError, RemoteFetchError } from "@repo/port-fetch";
+import { PortBusyError, PortClosedError, PortFetchTimeoutError, RemoteFetchError } from "@electron-webhost/port-fetch";
 import { DESKTOP_HEADERS, type DesktopRequest, isDesktopHeader } from "@repo/shared";
 
 import { APP_ORIGIN, isAppUrl } from "./app-url.ts";

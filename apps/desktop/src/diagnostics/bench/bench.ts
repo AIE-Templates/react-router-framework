@@ -1,4 +1,4 @@
-import type { PortStats } from "@repo/port-fetch";
+import type { PortStats } from "@electron-webhost/port-fetch";
 import type { BrowserWindow, ProcessMetric } from "electron";
 
 import type { DebugEnv } from "~/debug-env.contract.ts";

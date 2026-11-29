@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 
-import type { PortFetch } from "@repo/port-fetch";
+import type { PortFetch } from "@electron-webhost/port-fetch";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Logger } from "./log.ts";

@@ -1,4 +1,4 @@
-import type { AckCoalesceOptions } from "@repo/port-fetch";
+import type { AckCoalesceOptions } from "@electron-webhost/port-fetch";
 
 import type { ReadDebugEnv, UtilityDebugEnv } from "~/debug-env.contract.ts";
 import { DEBUG_ENV } from "~/debug-env.names.ts";

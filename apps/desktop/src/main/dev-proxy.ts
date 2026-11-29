@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { PortFetchTimeoutError, type PortFetch } from "@repo/port-fetch";
+import { PortFetchTimeoutError, type PortFetch } from "@electron-webhost/port-fetch";
 
 import { REQUEST_HEADERS_TIMEOUT_MS } from "./protocol.ts";
 
