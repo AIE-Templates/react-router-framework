@@ -69,6 +69,7 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
   const appearanceOwners = new Set<string>();
   function publish(change: Partial<Omit<ChromeState, "canSetOverlayAppearance">>, shell = snapshot.shell) {
     const chrome = { ...snapshot.chrome, ...change };
+    if (chrome.diagnostic !== "host-mismatch") chrome.diagnosticFields = undefined;
     chrome.canSetOverlayAppearance =
       chrome.enhancement === "available" &&
       shell.kind === "desktop" &&
@@ -76,7 +77,7 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
     snapshot = { shell, chrome };
     for (const listener of listeners) listener();
   }
-  function disconnect() {
+  function disconnect(silent = false) {
     generation++;
     const previous = bridge;
     bridge = undefined;
@@ -93,7 +94,7 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
     } catch {
       diagnostic = "bridge-failed";
     }
-    if (snapshot.chrome.enhancement === "available") {
+    if (!silent && snapshot.chrome.enhancement === "available") {
       publish({
         windowState: undefined,
         enhancement: "unavailable",
@@ -168,8 +169,9 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
           publish({ windowState: { ...state }, fullscreen: state.fullscreen });
         });
       } catch {
-        disconnect();
+        disconnect(true);
         publish({
+          windowState: undefined,
           enhancement: "unavailable",
           fullscreen: undefined,
           diagnostic: "bridge-failed",
