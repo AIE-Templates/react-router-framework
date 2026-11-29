@@ -33,6 +33,8 @@ export interface ChromeSeed {
   fullscreen?: boolean;
 }
 
+type DeclareAppearance = (owner: string, appearance: OverlayAppearance | null) => Promise<OverlayAppearanceResult>;
+
 // Recreated runtimes share the document bridge and must not restart its native sequence.
 const appearanceRevisions = new WeakMap<WindowChromeBridge, number>();
 
@@ -62,11 +64,11 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
     },
   };
   let snapshot = serverSnapshot;
-  let bridge: WindowChromeBridge | undefined;
+  let declare: DeclareAppearance | undefined;
   let generation = 0;
   let release: (() => void) | undefined;
   const listeners = new Set<() => void>();
-  const appearanceOwners = new Set<string>();
+  let releaseAppearances: (() => void) | undefined;
   function publish(change: Partial<Omit<ChromeState, "canSetOverlayAppearance">>, shell = snapshot.shell) {
     const chrome = { ...snapshot.chrome, ...change };
     if (chrome.diagnostic !== "host-mismatch") chrome.diagnosticFields = undefined;
@@ -78,23 +80,20 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
     for (const listener of listeners) listener();
   }
   function disconnect(silent = false) {
-    generation++;
-    const previous = bridge;
-    bridge = undefined;
-    // Parent effect cleanup can run before AppShell cleanup. Release ownership while the bridge exists.
-    if (previous) {
-      for (const owner of appearanceOwners) void sendDeclaration(previous, owner, null);
-    }
-    appearanceOwners.clear();
+    const current = ++generation;
+    const clearOwners = releaseAppearances;
     const unsubscribe = release;
+    declare = undefined;
+    releaseAppearances = undefined;
     release = undefined;
     let diagnostic = snapshot.chrome.diagnostic;
     try {
+      clearOwners?.();
       unsubscribe?.();
     } catch {
       diagnostic = "bridge-failed";
     }
-    if (!silent && snapshot.chrome.enhancement === "available") {
+    if (current === generation && !silent && snapshot.chrome.enhancement === "available") {
       publish({
         windowState: undefined,
         enhancement: "unavailable",
@@ -102,10 +101,13 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
         diagnostic,
       });
     }
+    return current;
   }
   return {
     getSnapshot: () => snapshot,
     getServerSnapshot: () => serverSnapshot,
+    // A stable command for this connection; focus and other window state changes keep its identity.
+    getOverlayDeclaration: () => (snapshot.chrome.canSetOverlayAppearance ? declare : undefined),
     subscribe(this: void, listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -114,11 +116,11 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
     },
     /** Use one stable bridge reference per document, including across adapter remounts. */
     connect(candidate: WindowChromeBridge | undefined) {
-      disconnect();
-      const current = generation;
+      const current = disconnect();
       const stop = () => {
         if (current === generation) disconnect();
       };
+      if (current !== generation) return stop;
       if (!candidate) {
         publish({
           windowState: undefined,
@@ -135,6 +137,7 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
           typeof candidate.subscribeWindowState !== "function" ||
           typeof candidate.declareOverlayAppearance !== "function"
         ) {
+          if (current !== generation) return stop;
           publish({
             windowState: undefined,
             enhancement: "unavailable",
@@ -143,7 +146,19 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
           });
           return stop;
         }
-        bridge = candidate;
+        if (current !== generation) return stop;
+        const owners = new Set<string>();
+        releaseAppearances = () => {
+          for (const owner of owners) void sendDeclaration(candidate, owner, null);
+          owners.clear();
+        };
+        declare = async (owner, appearance) => {
+          if (current !== generation) return { status: "rejected", reason: "desktop-document-changed" };
+          if (appearance === null) owners.delete(owner);
+          else owners.add(owner);
+          const result = await sendDeclaration(candidate, owner, appearance);
+          return current === generation ? result : { status: "rejected", reason: "desktop-document-changed" };
+        };
         const initialShell = serverSnapshot.shell;
         const diagnosticFields: string[] =
           initialShell.kind === "desktop"
@@ -163,13 +178,19 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
           },
           bootstrap.shell,
         );
-        release = candidate.subscribeWindowState((state) => {
+        // Publishing availability or a synchronously delivered first state may reconnect the adapter.
+        if (current !== generation) return stop;
+        const unsubscribe = candidate.subscribeWindowState((state) => {
           if (current !== generation || !isDesktopWindowState(state)) return;
           if (snapshot.chrome.windowState && state.revision <= snapshot.chrome.windowState.revision) return;
           publish({ windowState: { ...state }, fullscreen: state.fullscreen });
         });
+        if (current === generation) release = unsubscribe;
+        else unsubscribe();
       } catch {
-        disconnect(true);
+        if (current !== generation) return stop;
+        const retired = disconnect(true);
+        if (retired !== generation) return stop;
         publish({
           windowState: undefined,
           enhancement: "unavailable",
@@ -184,13 +205,8 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
       owner: string,
       appearance: OverlayAppearance | null,
     ): Promise<OverlayAppearanceResult> {
-      if (!bridge?.declareOverlayAppearance || snapshot.chrome.enhancement !== "available")
-        return { status: "unsupported", reason: "appearance-declaration-unavailable" };
-      const current = generation;
-      if (appearance === null) appearanceOwners.delete(owner);
-      else appearanceOwners.add(owner);
-      const result = await sendDeclaration(bridge, owner, appearance);
-      return current === generation ? result : { status: "rejected", reason: "desktop-document-changed" };
+      if (declare) return declare(owner, appearance);
+      return { status: "unsupported", reason: "appearance-declaration-unavailable" };
     },
   };
 }
