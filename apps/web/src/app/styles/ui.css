@@ -53,6 +53,7 @@
   .mantine-Menu-dropdown,
   .mantine-Tooltip-tooltip,
   .mantine-Notifications-notification {
+    app-region: no-drag;
     -webkit-app-region: no-drag;
   }
 }
