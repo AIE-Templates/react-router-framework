@@ -2,12 +2,12 @@ import type { OverlayAppearance } from "@repo/shared";
 import { useEffect, useId } from "react";
 
 import { useChromeAdapter } from "./context";
-import { useChromeState } from "./hooks";
+import { useChromeSelector } from "./hooks";
 
 /** Declare a per-window override for this component's lifetime. */
 export function useOverlayAppearance(overlayAppearance?: OverlayAppearance) {
   const runtime = useChromeAdapter();
-  const { canSetOverlayAppearance } = useChromeState();
+  const canSetOverlayAppearance = useChromeSelector((snapshot) => snapshot.chrome.canSetOverlayAppearance);
   const owner = useId();
   const { color, symbolColor, height } = overlayAppearance ?? {};
   const ownsAppearance =

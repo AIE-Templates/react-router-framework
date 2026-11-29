@@ -1,6 +1,6 @@
 import type { WindowChromeBridge } from "@repo/shared";
 import { act, render, screen } from "@testing-library/react";
-import { Activity, StrictMode } from "react";
+import { Activity, Profiler, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -273,4 +273,89 @@ it("supplies shell, state and shell appearance outside the application environme
   expect(host.color()).toBe("#123456");
   view.unmount();
   expect(host.owner()).toBeUndefined();
+});
+
+it("suppresses window.desktop when chromeBridge or bridge is null and reconnects on prop changes", () => {
+  const desktop = desktopBridge();
+  window.desktop = desktop;
+  const view = render(
+    <AppRoot chromeBridge={null}>
+      <Probe />
+    </AppRoot>,
+  );
+  expect(screen.getByText("web:unavailable")).toBeInTheDocument();
+  expect(desktop.subscribeWindowState).not.toHaveBeenCalled();
+  view.unmount();
+
+  const firstRelease = vi.fn<() => void>();
+  const first = desktopBridge();
+  first.subscribeWindowState = vi.fn<WindowChromeBridge["subscribeWindowState"]>(() => firstRelease);
+  const secondRelease = vi.fn<() => void>();
+  const second = desktopBridge("win32");
+  second.subscribeWindowState = vi.fn<WindowChromeBridge["subscribeWindowState"]>(() => secondRelease);
+  const providerView = render(
+    <ChromeAdapterProvider bridge={null}>
+      <IndependentShell />
+    </ChromeAdapterProvider>,
+  );
+  expect(screen.getByText("web:undefined")).toBeInTheDocument();
+  expect(desktop.subscribeWindowState).not.toHaveBeenCalled();
+
+  providerView.rerender(
+    <ChromeAdapterProvider bridge={first}>
+      <IndependentShell />
+    </ChromeAdapterProvider>,
+  );
+  expect(first.subscribeWindowState).toHaveBeenCalledOnce();
+  expect(screen.getByText("desktop:undefined")).toBeInTheDocument();
+
+  providerView.rerender(
+    <ChromeAdapterProvider bridge={second}>
+      <IndependentShell />
+    </ChromeAdapterProvider>,
+  );
+  expect(firstRelease).toHaveBeenCalledOnce();
+  expect(second.subscribeWindowState).toHaveBeenCalledOnce();
+  providerView.unmount();
+  expect(secondRelease).toHaveBeenCalledOnce();
+});
+
+it("does not re-render BasicShell or useOverlayAppearance on focus-only windowState updates", () => {
+  let listener:
+    | ((state: { revision: number; focused: boolean; maximized: boolean; fullscreen: boolean }) => void)
+    | undefined;
+  const host = desktopBridge("win32");
+  host.subscribeWindowState = vi.fn<WindowChromeBridge["subscribeWindowState"]>((next) => {
+    listener = next;
+    return vi.fn<() => void>();
+  });
+  let hookRenders = 0;
+  let shellCommits = 0;
+  function TrackedAppearance() {
+    hookRenders++;
+    useOverlayAppearance({ color: "#123456" });
+    return null;
+  }
+  const view = render(
+    <ChromeAdapterProvider bridge={host}>
+      <TrackedAppearance />
+      <Profiler
+        id="basic-shell"
+        onRender={() => {
+          shellCommits++;
+        }}
+      >
+        <BasicShell overlayAppearance={{ color: "#123456" }}>
+          <main>Content</main>
+        </BasicShell>
+      </Profiler>
+    </ChromeAdapterProvider>,
+  );
+  const initialHookRenders = hookRenders;
+  const initialShellCommits = shellCommits;
+  act(() => listener?.({ revision: 1, focused: true, maximized: false, fullscreen: false }));
+  act(() => listener?.({ revision: 2, focused: false, maximized: false, fullscreen: false }));
+  expect(hookRenders).toBe(initialHookRenders);
+  expect(shellCommits).toBe(initialShellCommits);
+  view.unmount();
 });

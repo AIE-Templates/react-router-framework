@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } fr
 
 import { usePanelEscape, usePanelState } from "~/layouts/use-panel-state";
 import { getDragRegionProps, getInteractiveProps } from "~/platform/chrome-adapter/dom-props";
-import { useChromeState } from "~/platform/chrome-adapter/hooks";
+import { useChromeSelector } from "~/platform/chrome-adapter/hooks";
 import { useOverlayAppearance } from "~/platform/chrome-adapter/use-overlay-appearance";
 
 import { ShellChromeContext } from "./chrome-context";
@@ -44,7 +44,9 @@ function Shell({
   overlayAppearance,
   ...navigationProps
 }: BasicShellProps & Partial<NavigationShellProps>) {
-  const chrome = useChromeState();
+  const ready = useChromeSelector(
+    (snapshot) => !snapshot.chrome.diagnostic || snapshot.chrome.diagnostic === "host-mismatch",
+  );
   useOverlayAppearance(overlayAppearance);
   const body = useRef<HTMLDivElement>(null);
   const navigationId = useId();
@@ -96,7 +98,6 @@ function Shell({
       element.style.removeProperty("--app-layout-navigation-top");
     };
   }, [navigation.open]);
-  const ready = !chrome.diagnostic || chrome.diagnostic === "host-mismatch";
   const style: CSSProperties & { "--app-layout-header-height"?: string } = {
     "--app-layout-header-height": headerMinHeight === undefined ? undefined : `${headerMinHeight}px`,
   };
