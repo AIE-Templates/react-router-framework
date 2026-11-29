@@ -241,3 +241,61 @@ it("releases a submitted owner even while its declaration response is still pend
   finish(applied);
   expect(await result).toEqual({ status: "rejected", reason: "desktop-document-changed" });
 });
+
+it("clears diagnosticFields after host-mismatch across subsequent disconnect and failure transitions", () => {
+  const disconnected = createChromeAdapter({ shell: { kind: "desktop", platform: "win32", osVersion: "10" } });
+  disconnected.connect(bridge().value);
+  expect(disconnected.getSnapshot().chrome).toMatchObject({
+    diagnostic: "host-mismatch",
+    diagnosticFields: ["platform", "osVersion", "mode"],
+  });
+  disconnected.connect(undefined);
+  expect(disconnected.getSnapshot().chrome.diagnostic).toBeUndefined();
+  expect(disconnected.getSnapshot().chrome.diagnosticFields).toBeUndefined();
+
+  const invalid = createChromeAdapter({ shell: { kind: "desktop", platform: "win32", osVersion: "10" } });
+  invalid.connect(bridge().value);
+  invalid.connect({ ...bridge().value, bootstrap: null });
+  expect(invalid.getSnapshot().chrome.diagnostic).toBe("invalid-bootstrap");
+  expect(invalid.getSnapshot().chrome.diagnosticFields).toBeUndefined();
+
+  const cleanupFailed = createChromeAdapter({ shell: { kind: "desktop", platform: "win32", osVersion: "10" } });
+  const first = bridge();
+  first.release.mockImplementationOnce(() => {
+    throw new Error("cleanup failed");
+  });
+  const stop = cleanupFailed.connect(first.value);
+  stop();
+  expect(cleanupFailed.getSnapshot().chrome.diagnostic).toBe("bridge-failed");
+  expect(cleanupFailed.getSnapshot().chrome.diagnosticFields).toBeUndefined();
+
+  const subscribeFailed = createChromeAdapter({ shell: { kind: "desktop", platform: "win32", osVersion: "10" } });
+  subscribeFailed.connect(bridge().value);
+  const failing = bridge();
+  failing.value.subscribeWindowState = () => {
+    throw new Error("subscribe failed");
+  };
+  subscribeFailed.connect(failing.value);
+  expect(subscribeFailed.getSnapshot().chrome.diagnostic).toBe("bridge-failed");
+  expect(subscribeFailed.getSnapshot().chrome.windowState).toBeUndefined();
+  expect(subscribeFailed.getSnapshot().chrome.diagnosticFields).toBeUndefined();
+});
+
+it("publishes a single bridge-failed state when subscribeWindowState throws", () => {
+  const adapter = createChromeAdapter();
+  const host = bridge();
+  host.value.subscribeWindowState = () => {
+    throw new Error("subscribe failed");
+  };
+  const states: Array<{ enhancement: string; diagnostic?: string }> = [];
+  const unsubscribe = adapter.subscribe(() => {
+    const { enhancement, diagnostic } = adapter.getSnapshot().chrome;
+    states.push({ enhancement, diagnostic });
+  });
+  adapter.connect(host.value);
+  unsubscribe();
+  expect(states).toEqual([
+    { enhancement: "available", diagnostic: undefined },
+    { enhancement: "unavailable", diagnostic: "bridge-failed" },
+  ]);
+});
