@@ -299,3 +299,34 @@ it("publishes a single bridge-failed state when subscribeWindowState throws", ()
     { enhancement: "unavailable", diagnostic: "bridge-failed" },
   ]);
 });
+
+it.each(["available", "state", "throw after state"] as const)(
+  "preserves the replacement subscription when reconnected during %s",
+  (trigger) => {
+    const adapter = createChromeAdapter();
+    const first = bridge();
+    const next = bridge();
+    const subscribe = vi.fn<WindowChromeBridge["subscribeWindowState"]>((listener) => {
+      listener({ revision: 1, fullscreen: false, focused: true, maximized: false });
+      if (trigger === "throw after state") throw new Error("retired subscription failed");
+      return first.release;
+    });
+    first.value.subscribeWindowState = subscribe;
+    let stopNext: (() => void) | undefined;
+    const off = adapter.subscribe(() => {
+      const { enhancement, windowState } = adapter.getSnapshot().chrome;
+      if (enhancement === "available" && (trigger === "available" || windowState)) {
+        off();
+        stopNext = adapter.connect(next.value);
+      }
+    });
+    const stopFirst = adapter.connect(first.value);
+    stopFirst();
+    expect(subscribe).toHaveBeenCalledTimes(trigger === "available" ? 0 : 1);
+    expect(first.release).toHaveBeenCalledTimes(trigger === "state" ? 1 : 0);
+    next.emit(3, true);
+    expect(adapter.getSnapshot().chrome).toMatchObject({ enhancement: "available", fullscreen: true });
+    stopNext!();
+    expect(next.release).toHaveBeenCalledOnce();
+  },
+);
