@@ -288,7 +288,7 @@ it("suppresses window.desktop when chromeBridge or bridge is null and reconnects
   view.unmount();
 
   const firstRelease = vi.fn<() => void>();
-  const first = desktopBridge();
+  const first = desktopBridge("win32");
   first.subscribeWindowState = vi.fn<WindowChromeBridge["subscribeWindowState"]>(() => firstRelease);
   const secondRelease = vi.fn<() => void>();
   const second = desktopBridge("win32");
@@ -315,9 +315,15 @@ it("suppresses window.desktop when chromeBridge or bridge is null and reconnects
     </ChromeAdapterProvider>,
   );
   expect(firstRelease).toHaveBeenCalledOnce();
+  expect(first.declareOverlayAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ appearance: null }));
+  expect(second.declareOverlayAppearance).toHaveBeenCalledTimes(1);
+  expect(second.declareOverlayAppearance).toHaveBeenCalledWith(
+    expect.objectContaining({ appearance: expect.objectContaining({ color: "#123456" }) }),
+  );
   expect(second.subscribeWindowState).toHaveBeenCalledOnce();
   providerView.unmount();
   expect(secondRelease).toHaveBeenCalledOnce();
+  expect(second.declareOverlayAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ appearance: null }));
 });
 
 it("does not re-render BasicShell or useOverlayAppearance on focus-only windowState updates", () => {
