@@ -1,24 +1,24 @@
 import type { OverlayAppearance } from "@repo/shared";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
 
 import { useChromeAdapter } from "./context";
-import { useChromeSelector } from "./hooks";
+
+const serverDeclaration = () => undefined;
 
 /** Declare a per-window override for this component's lifetime. */
 export function useOverlayAppearance(overlayAppearance?: OverlayAppearance) {
   const runtime = useChromeAdapter();
-  const canSetOverlayAppearance = useChromeSelector((snapshot) => snapshot.chrome.canSetOverlayAppearance);
+  const declare = useSyncExternalStore(runtime.subscribe, runtime.getOverlayDeclaration, serverDeclaration);
   const owner = useId();
   const { color, symbolColor, height } = overlayAppearance ?? {};
-  const ownsAppearance =
-    canSetOverlayAppearance && (color !== undefined || symbolColor !== undefined || height !== undefined);
+  const ownsAppearance = color !== undefined || symbolColor !== undefined || height !== undefined;
   useEffect(() => {
-    if (ownsAppearance) void runtime.declareOverlayAppearance(owner, { color, symbolColor, height });
-  }, [runtime, owner, ownsAppearance, color, symbolColor, height]);
+    if (declare && ownsAppearance) void declare(owner, { color, symbolColor, height });
+  }, [declare, owner, ownsAppearance, color, symbolColor, height]);
   useEffect(() => {
-    if (!ownsAppearance) return undefined;
+    if (!declare || !ownsAppearance) return undefined;
     return () => {
-      void runtime.declareOverlayAppearance(owner, null);
+      void declare(owner, null);
     };
-  }, [runtime, owner, ownsAppearance]);
+  }, [declare, owner, ownsAppearance]);
 }
