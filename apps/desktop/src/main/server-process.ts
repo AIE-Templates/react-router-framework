@@ -6,7 +6,7 @@ import {
   PortClosedError,
   type PortFetch,
   type PortStats,
-} from "@repo/port-fetch";
+} from "@electron-webhost/port-fetch";
 import { MessageChannelMain, utilityProcess } from "electron";
 
 import { PORT_ACK_COALESCE } from "~/port-options";
@@ -145,7 +145,7 @@ interface Instance {
 
 /**
  * Runs the web server (`createWebApp()`) in a utility process and talks to it over a MessagePortMain
- * through @repo/port-fetch. One state machine owns the instance, the in-flight start, the restart
+ * through @electron-webhost/port-fetch. One state machine owns the instance, the in-flight start, the restart
  * timer and the stop: at most one utility process exists at a time, an unexpected exit or a startup
  * timeout schedules exactly one restart with backoff, and after `shutdown()` nothing starts again.
  */

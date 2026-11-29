@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - bench/*
 
 allowBuilds:
   electron-winstaller: false
@@ -11,6 +10,7 @@ allowBuilds:
 # Packages published by this project's maintainers may be adopted before the release-age window ends.
 minimumReleaseAgeExclude:
   - "@electron-webhost/cookies@0.1.1"
+  - "@electron-webhost/port-fetch@0.1.1"
 
 # The default Node entry in 8.5.0 returns HEAD before setting the document media type.
 patchedDependencies:

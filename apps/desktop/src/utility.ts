@@ -1,4 +1,4 @@
-import { fromElectronPort, type PortServer, servePort } from "@repo/port-fetch";
+import { fromElectronPort, type PortServer, servePort } from "@electron-webhost/port-fetch";
 import { shellFromEnv } from "@repo/shared";
 import { createWebApp, logStreamFailure, rethrowNonErrors } from "web/build/server/index.js";
 

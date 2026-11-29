@@ -1,4 +1,4 @@
-import type { PortFetch } from "@repo/port-fetch";
+import type { PortFetch } from "@electron-webhost/port-fetch";
 
 // What src/main.ts uses of the development-only code, and the only way it reaches it:
 // `~/main/dev-host.ts` in the dev build, `~/main/dev-host.empty.ts` in its place in test and release

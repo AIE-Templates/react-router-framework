@@ -1,4 +1,4 @@
-import type { AckCoalesceOptions, PortStats } from "@repo/port-fetch";
+import type { AckCoalesceOptions, PortStats } from "@electron-webhost/port-fetch";
 import type { BrowserWindow, ProcessMetric } from "electron";
 import type { Hono } from "hono";
 

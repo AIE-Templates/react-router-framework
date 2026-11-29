@@ -1,6 +1,6 @@
 # Desktop
 
-Electron hosts the shared web application through `app://app`. Main maps requests to an internal HTTP origin and sends them over port-fetch to a utility process running Hono. Production pages and API use no TCP listener. Preload is sandboxed CommonJS; main is CommonJS; utility is ESM. Static resources belong to the web host, not a second main-process server.
+Electron hosts the shared web application through `app://app`. Main maps requests to an internal HTTP origin and sends them through [`@electron-webhost/port-fetch`](https://www.npmjs.com/package/@electron-webhost/port-fetch) to a utility process running Hono. Production pages and API use no TCP listener. Preload is sandboxed CommonJS; main is CommonJS; utility is ESM. Static resources belong to the web host, not a second main-process server.
 
 The [host specification](../../docs/specs/electron-shell.spec.md), [layout specification](../../docs/specs/layout.spec.md) and [window chrome specification](../../docs/specs/window-chrome.spec.md) define the contracts and rationale.
 

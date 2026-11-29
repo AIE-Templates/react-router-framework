@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bench:transport": "pnpm --filter @repo/bench-transport bench --",
     "build": "node apps/desktop/scripts/build.ts --workspace",
     "build:desktop": "pnpm --dir apps/desktop build --with-web",
     "build:desktop:test": "pnpm --dir apps/desktop build:test --with-web",

@@ -18,9 +18,6 @@ pnpm dev:desktop  # Electron development app
 - [packages/server](packages/server/README.md): Standalone and in-process Hono API.
 - [packages/shared](packages/shared/README.md): Browser-safe shared contracts.
 - [apps/desktop](apps/desktop/README.md): Electron host using app://, a utility process and [`@electron-webhost/cookies`](https://www.npmjs.com/package/@electron-webhost/cookies).
-- [packages/port-fetch](packages/port-fetch/README.md): Request/Response streams over message ports.
-- [packages/channel](packages/channel/README.md): Bidirectional MessagePort/WebSocket channels and relay.
-- [bench/transport](bench/transport/README.md): Repeatable transport benchmarks.
 
 ## Commands
 
@@ -28,7 +25,6 @@ Run from the workspace root.
 
 | Command                     | Implementation                                                    |
 | --------------------------- | ----------------------------------------------------------------- |
-| `pnpm bench:transport`      | `pnpm --filter @repo/bench-transport bench --`                    |
 | `pnpm build`                | `node apps/desktop/scripts/build.ts --workspace`                  |
 | `pnpm build:desktop`        | `pnpm --dir apps/desktop build --with-web`                        |
 | `pnpm build:desktop:test`   | `pnpm --dir apps/desktop build:test --with-web`                   |
@@ -72,7 +68,7 @@ See [apps/desktop/README.md](apps/desktop/README.md) for manual release launch i
 - **Layout and environment** ([layout.spec.md](docs/specs/layout.spec.md)): `AppRoot` provides the host environment. `BasicShell` and `NavigationShell` frame the current app area. `WindowLayout` and `WindowColumn` share header and body tracks for custom fused layouts. `AppAreaLayout` uses them for its main content and optional panels. Components read `useAppEnvironment()`; `ContentScrollRestoration` manages container scroll per history key.
 - **Visual preferences** ([visual.spec.md](docs/specs/visual.spec.md)): `VisualManager` exposes color scheme, direction and motion to UI integrations. The prepaint initializer and body-only `AppUiProvider` slot consume the same preferences. Electron main mirrors the stamped record for cold starts and native window appearance. Renderer windows reconcile through shared Web storage.
 - **Source structure** ([structure.spec.md](docs/specs/structure.spec.md)): Feature routes and disposable demo code live under `apps/web/src/app/features`; global CSS enters through `styles/index.css` while component CSS Modules remain colocated.
-- **Desktop host and chrome** ([electron-shell.spec.md](docs/specs/electron-shell.spec.md), [window-chrome.spec.md](docs/specs/window-chrome.spec.md)): `app://app` maps to an in-process Hono utility host over `port-fetch`, with compiled build profiles (`dev`, `test`, `release`) and native overlay window chrome.
+- **Desktop host and chrome** ([electron-shell.spec.md](docs/specs/electron-shell.spec.md), [window-chrome.spec.md](docs/specs/window-chrome.spec.md)): `app://app` maps to an in-process Hono utility host over `@electron-webhost/port-fetch`, with compiled build profiles (`dev`, `test`, `release`) and native overlay window chrome.
 
 ## Derived application identity
 

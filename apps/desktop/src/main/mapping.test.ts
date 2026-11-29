@@ -1,5 +1,5 @@
 import { CookieStoreTimeoutError } from "@electron-webhost/cookies/main";
-import { PortBusyError, PortClosedError, PortFetchTimeoutError, RemoteFetchError } from "@repo/port-fetch";
+import { PortBusyError, PortClosedError, PortFetchTimeoutError, RemoteFetchError } from "@electron-webhost/port-fetch";
 import { describe, expect, it } from "vitest";
 
 import { APP_ORIGIN } from "./app-url.ts";

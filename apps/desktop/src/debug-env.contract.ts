@@ -1,4 +1,4 @@
-import type { AckCoalesceOptions } from "@repo/port-fetch";
+import type { AckCoalesceOptions } from "@electron-webhost/port-fetch";
 
 /**
  * The debug environment variables, the ones only dev and test builds honour (DEBUG_ENV in
