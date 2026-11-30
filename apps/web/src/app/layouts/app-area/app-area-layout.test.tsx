@@ -9,20 +9,18 @@ import { AppRoot } from "~/providers/app-root";
 import { AppAreaLayout } from "./app-area-layout";
 
 const layout = (headerMode: "fused" | "standalone") => (
-  <AppRoot>
-    <BasicShell headerMode={headerMode} title="App">
-      <AppAreaLayout
-        areaId="one"
-        title="One"
-        sidebar="Navigation"
-        auxiliary="Tools"
-        defaultSidebarOpen
-        defaultAuxiliaryOpen
-      >
-        Body
-      </AppAreaLayout>
-    </BasicShell>
-  </AppRoot>
+  <BasicShell headerMode={headerMode} title="App">
+    <AppAreaLayout
+      areaId="one"
+      title="One"
+      sidebar="Navigation"
+      auxiliary="Tools"
+      defaultSidebarOpen
+      defaultAuxiliaryOpen
+    >
+      Body
+    </AppAreaLayout>
+  </BasicShell>
 );
 
 describe("layout composition", () => {
@@ -170,9 +168,12 @@ describe("layout composition", () => {
   it("removes all area drag bindings when switching from fused to standalone", () => {
     const { container, rerender } = render(layout("fused"));
     expect(container.querySelectorAll(".app-area-header[data-window-drag]")).toHaveLength(3);
+    expect(container.querySelector("[data-window-safe-area-owner]")).toHaveAttribute("data-window-header", "primary");
     rerender(layout("standalone"));
     expect(container.querySelectorAll(".app-area-header[data-window-drag]")).toHaveLength(0);
     expect(container.querySelector(".shell-titlebar-content")).toHaveAttribute("data-window-drag");
+    expect(container.querySelectorAll("[data-window-safe-area-owner]")).toHaveLength(1);
+    expect(container.querySelector(".shell-titlebar-content")).toHaveAttribute("data-window-safe-area-owner");
     rerender(layout("fused"));
     expect(container.querySelectorAll(".app-area-header[data-window-drag]")).toHaveLength(3);
   });
