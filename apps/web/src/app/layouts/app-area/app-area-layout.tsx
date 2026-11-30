@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 
 import { WindowColumn, WindowLayout } from "~/layouts/app-shell/window-layout";
 import { usePanelEscape, usePanelState } from "~/layouts/use-panel-state";
-import { getInteractiveProps } from "~/platform/chrome-adapter/dom-props";
+import { getInteractiveProps } from "~/platform/window-chrome/dom-props";
 
 export interface AppAreaLayoutProps {
   areaId: string;
