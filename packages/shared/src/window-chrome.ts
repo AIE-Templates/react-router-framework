@@ -35,7 +35,11 @@ export interface WindowChromeBridge {
   readonly platform: string;
   readonly version: string;
   readonly bootstrap: DesktopBootstrap | null;
-  subscribeWindowState(this: void, listener: (state: DesktopWindowState) => void): () => void;
+  subscribeWindowState(
+    this: void,
+    listener: (state: DesktopWindowState) => void,
+    onUnavailable?: () => void,
+  ): () => void;
   declareOverlayAppearance(this: void, declaration: OverlayAppearanceDeclaration): Promise<OverlayAppearanceResult>;
 }
 

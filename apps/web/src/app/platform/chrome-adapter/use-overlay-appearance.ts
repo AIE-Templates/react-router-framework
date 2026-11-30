@@ -1,5 +1,5 @@
 import type { OverlayAppearance } from "@repo/shared";
-import { useEffect, useId, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useChromeAdapter } from "./context";
 
@@ -9,16 +9,22 @@ const serverDeclaration = () => undefined;
 export function useOverlayAppearance(overlayAppearance?: OverlayAppearance) {
   const runtime = useChromeAdapter();
   const declare = useSyncExternalStore(runtime.subscribe, runtime.getOverlayDeclaration, serverDeclaration);
-  const owner = useId();
+  const owner = useRef<string>(undefined);
   const { color, symbolColor, height } = overlayAppearance ?? {};
   const ownsAppearance = color !== undefined || symbolColor !== undefined || height !== undefined;
   useEffect(() => {
-    if (declare && ownsAppearance) void declare(owner, { color, symbolColor, height });
+    if (declare && ownsAppearance) {
+      owner.current ??= Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) =>
+        value.toString(16).padStart(8, "0"),
+      ).join("");
+      void declare(owner.current, { color, symbolColor, height });
+    }
   }, [declare, owner, ownsAppearance, color, symbolColor, height]);
   useEffect(() => {
-    if (!declare || !ownsAppearance) return undefined;
+    const token = owner.current;
+    if (!declare || !ownsAppearance || !token) return undefined;
     return () => {
-      void declare(owner, null);
+      void declare(token, null);
     };
   }, [declare, owner, ownsAppearance]);
 }

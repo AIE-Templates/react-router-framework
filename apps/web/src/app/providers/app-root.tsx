@@ -7,6 +7,16 @@ import { ManagersRegistry } from "~/managers/registry";
 import { ChromeAdapterProvider } from "~/platform/chrome-adapter/chrome-adapter-provider";
 import { desktopVisualSource } from "~/platform/electron/visual-source";
 
+declare global {
+  interface Window {
+    desktop?: WindowChromeBridge;
+  }
+}
+
+function desktopBridge() {
+  return window.desktop;
+}
+
 /** Initial environment seeds hydration only; a confirmed preload identity survives route revalidation. */
 export function AppRoot({
   shell,
@@ -24,7 +34,10 @@ export function AppRoot({
   managersInitialState?: ManagersInitialState;
 }) {
   return (
-    <ChromeAdapterProvider initial={{ shell, mode, fullscreen }} bridge={chromeBridge}>
+    <ChromeAdapterProvider
+      initial={{ shell, mode, fullscreen }}
+      bridge={chromeBridge === undefined ? desktopBridge : chromeBridge}
+    >
       <EnvironmentProvider>
         <ManagersRegistry
           nativeSource={desktopVisualSource}
