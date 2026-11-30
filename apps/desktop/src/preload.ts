@@ -26,11 +26,21 @@ if (process.type === "service-worker") {
   installWindowCookiePreload({ ...cookiePreload, frame: window, isMainFrame: process.isMainFrame });
 }
 
+function notify(callback: () => void) {
+  try {
+    callback();
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+}
+
 function installDesktopBridge() {
   // Sandboxed: bundled as one CommonJS file, with only Electron required at runtime.
   const versionArg = process.argv.find((arg) => arg.startsWith("--desktop-app-version="));
   const bootstrap = desktopBootstrapFromArguments(process.argv);
-  const listeners = new Set<(state: DesktopWindowState) => void>();
+  const listeners = new Map<(state: DesktopWindowState) => void, (() => void) | undefined>();
   let token: string | undefined;
   let generation = 0;
   let current: DesktopWindowState | undefined;
@@ -43,11 +53,17 @@ function installDesktopBridge() {
       payload.token !== token ||
       !("state" in payload)
     )
-      return;
+      return false;
     const next = payload.state;
-    if (!isDesktopWindowState(next) || (current && next.revision <= current.revision)) return;
-    current = Object.freeze({ ...next });
-    for (const listener of listeners) listener(current);
+    if (!isDesktopWindowState(next)) return false;
+    if (current && next.revision <= current.revision) return true;
+    const state = Object.freeze({ ...next });
+    current = state;
+    const registrations = [...listeners.keys()];
+    for (const listener of registrations) {
+      if (listeners.has(listener)) listener(state);
+    }
+    return true;
   };
   const onState = (_event: Electron.IpcRendererEvent, payload: unknown) => receive(payload);
   const stop = () => {
@@ -94,26 +110,29 @@ function installDesktopBridge() {
     platform: process.platform,
     version: versionArg ? versionArg.slice("--desktop-app-version=".length) : "",
     bootstrap,
-    subscribeWindowState(listener) {
+    subscribeWindowState(listener, onUnavailable) {
       if (typeof listener !== "function") return () => {};
       // Each call owns its subscription, even when the same callback is registered twice.
-      const owned = (state: DesktopWindowState) => listener(state);
-      listeners.add(owned);
+      const owned = (state: DesktopWindowState) => notify(() => listener(state));
+      listeners.set(owned, onUnavailable);
       if (!token) {
         const activeGeneration = ++generation;
         token = `${activeGeneration}-${Math.random().toString(36).slice(2)}`;
+        const fail = () => {
+          if (activeGeneration !== generation) return;
+          const callbacks = [...listeners.values()];
+          listeners.clear();
+          stop();
+          for (const callback of callbacks) {
+            if (callback) notify(callback);
+          }
+        };
         // Listen before invoking: updates sent between registration and invoke resolution are retained.
         ipcRenderer.on(DESKTOP_CHROME_IPC.state, onState);
-        void ipcRenderer
-          .invoke(DESKTOP_CHROME_IPC.subscribe, token)
-          .then((payload: unknown) => {
-            if (activeGeneration === generation) receive(payload);
-            return undefined;
-          })
-          .catch(() => {
-            // Enhancement failure leaves the document's CSS safety boundary in place.
-            if (activeGeneration === generation) stop();
-          });
+        void ipcRenderer.invoke(DESKTOP_CHROME_IPC.subscribe, token).then((payload: unknown) => {
+          if (activeGeneration === generation && !receive(payload)) fail();
+          return undefined;
+        }, fail);
       } else if (current) {
         owned(current);
       }
@@ -121,8 +140,7 @@ function installDesktopBridge() {
       return () => {
         if (!subscribed) return;
         subscribed = false;
-        listeners.delete(owned);
-        if (listeners.size === 0) stop();
+        if (listeners.delete(owned) && listeners.size === 0) stop();
       };
     },
     declareOverlayAppearance(input) {
