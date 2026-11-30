@@ -1,7 +1,6 @@
 import {
   applyPreference,
   type DesktopBridge,
-  type WindowChromeBridge,
   PREFERENCE_COOKIE_PREFIX,
   preferenceCookieValue,
   preferencesFromCookies,
@@ -52,14 +51,10 @@ export class PreferenceError extends Error {
   }
 }
 
-function hasPreferences(bridge: WindowChromeBridge | undefined): bridge is DesktopBridge {
-  return (
-    !!bridge &&
-    "setPref" in bridge &&
-    typeof bridge.setPref === "function" &&
-    "removePref" in bridge &&
-    typeof bridge.removePref === "function"
-  );
+function hasPreferences(
+  bridge: Partial<DesktopBridge> | undefined,
+): bridge is Pick<DesktopBridge, "setPref" | "removePref" | "subscribePreferences"> {
+  return !!bridge && typeof bridge.setPref === "function" && typeof bridge.removePref === "function";
 }
 
 /** One year: preferences outlive sessions. */
@@ -78,7 +73,7 @@ export async function writePreference(
   {
     bridge = globalThis.window?.desktop,
     doc = globalThis.document,
-  }: { bridge?: WindowChromeBridge; doc?: { cookie: string; location?: { protocol: string } | null } } = {},
+  }: { bridge?: Partial<DesktopBridge>; doc?: { cookie: string; location?: { protocol: string } | null } } = {},
 ): Promise<void> {
   if (shell === "desktop") {
     if (!hasPreferences(bridge)) throw new PreferenceError("bridge-unavailable");

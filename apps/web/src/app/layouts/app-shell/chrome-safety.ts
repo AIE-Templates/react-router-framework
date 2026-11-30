@@ -1,10 +1,8 @@
-import { WINDOW_CHROME_CSS } from "~/platform/chrome-adapter/window-geometry";
-
 // The stock shell shares its primary header between fused styles and drawer anchoring.
 const primaryPath =
   '>[data-window-columns]:not([hidden])>[data-window-column]:not([hidden])>[data-window-header="primary"]:not([hidden])';
 const activeLayout = `[data-window-layout]:not([hidden]):nth-child(1 of [data-window-layout]:not([hidden]))`;
-const fusedShell = '.app-shell[data-chrome-ready][data-header-mode="fused"]:not([hidden])';
+const fusedShell = '.app-shell[data-header-mode="fused"]:not([hidden])';
 const activeFrame = `${fusedShell}>.shell-body:not([hidden])>${activeLayout}:has(${primaryPath}[data-window-drag])`;
 const fusedHeader = `${activeFrame}>[data-window-columns]>[data-window-column]>[data-window-header][data-window-drag]`;
 
@@ -19,7 +17,17 @@ export const CHROME_SAFETY_CSS = `
 html,body{margin:0;height:100%;min-width:0}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-${WINDOW_CHROME_CSS}
+:root{
+  --app-window-area-x:env(titlebar-area-x,0px);
+  --app-window-area-y:env(titlebar-area-y,0px);
+  --app-window-area-width:env(titlebar-area-width,100vw);
+  --app-window-area-height:env(titlebar-area-height,0px);
+  --app-window-safe-top:calc(var(--app-window-area-y) + var(--app-window-area-height));
+  --app-window-safe-left:var(--app-window-area-x);
+  --app-window-safe-right:calc(100vw - var(--app-window-area-x) - var(--app-window-area-width));
+}
+[data-window-drag]{app-region:drag;-webkit-app-region:drag}
+[data-window-interactive]{app-region:no-drag;-webkit-app-region:no-drag}
 .root-frame{height:100dvh;display:flex;flex-direction:column;overflow:hidden;min-width:0}
 .root-chrome-fallback{position:relative;flex-shrink:0;height:var(--app-window-safe-top)}
 .window-safe-drag{position:absolute;left:var(--app-window-safe-left);top:var(--app-window-area-y);width:var(--app-window-area-width);height:var(--app-window-area-height)}
@@ -27,17 +35,21 @@ ${WINDOW_CHROME_CSS}
 .app-shell{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
 .shell-body{anchor-scope:--app-layout-workspace-header;flex:1;min-height:0;min-width:0;display:flex;position:relative;overflow:hidden}
 .shell-titlebar{flex-shrink:0;min-height:var(--app-layout-header-height,0px);position:relative}
-.app-shell[data-chrome-ready][data-header-mode="standalone"]>.shell-titlebar{min-height:max(var(--app-layout-header-height,0px),var(--app-window-safe-top))}
-.app-shell[data-chrome-ready][data-header-mode="standalone"]>.shell-titlebar>.shell-titlebar-content{min-height:max(var(--app-layout-header-height,0px),var(--app-window-safe-top));padding-top:var(--app-window-area-y);padding-left:max(1rem,var(--app-window-safe-left));padding-right:max(1rem,var(--app-window-safe-right))}
+.app-shell[data-header-mode="standalone"]>.shell-titlebar{min-height:max(var(--app-layout-header-height,0px),var(--app-window-safe-top))}
+.app-shell[data-header-mode="standalone"]>.shell-titlebar>.shell-titlebar-content{min-height:max(var(--app-layout-header-height,0px),var(--app-window-safe-top));padding-top:var(--app-window-area-y);padding-left:max(1rem,var(--app-window-safe-left));padding-right:max(1rem,var(--app-window-safe-right))}
 .shell-titlebar-content{min-height:var(--app-layout-header-height,0px);display:flex;flex-wrap:wrap;align-items:center;gap:1rem;padding:0 1rem}
 .shell-titlebar-content>strong{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .shell-titlebar-content>[data-window-interactive]{display:flex;flex-wrap:wrap;align-items:center;min-width:0;max-width:100%}
 [data-window-header] :is(button,input,textarea,select,a[href],summary,[tabindex],label,[contenteditable]:not([contenteditable="false"]),[role="button"]){app-region:no-drag;-webkit-app-region:no-drag}
 .shell-nav{flex:0 0 4.5rem;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .shell-nav-chrome{display:none;flex-shrink:0}
-html[data-chrome-mode="native-overlay"] .app-shell{--app-window-rail-band:max(var(--app-layout-header-height,0px),var(--app-window-safe-top))}
+/* A positive WCO inset enables the full header band; a zero inset collapses the rail. */
+.app-shell{
+ --app-window-band-height:max(var(--app-layout-header-height,0px),var(--app-window-safe-top));
+ --app-window-rail-band:calc(var(--app-window-band-height) * sign(var(--app-window-safe-top)));
+}
 @media (width > 48em){
- .shell-body:has(>${activeLayout}${primaryPath}[data-window-drag])>.shell-nav>.shell-nav-chrome{display:block;height:var(--app-window-rail-band,var(--app-window-safe-top))}
+ .shell-body:has(>${activeLayout}${primaryPath}[data-window-drag])>.shell-nav>.shell-nav-chrome{display:block;height:var(--app-window-rail-band)}
 }
 .shell-nav-content{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1rem;padding:1rem .5rem}
 .shell-navigation-toggle{display:none}
@@ -63,10 +75,10 @@ ${fusedHeader}{app-region:drag;-webkit-app-region:drag;min-height:max(var(--app-
 ${fusedHeader}>strong{flex-basis:0}
 
 /* Windows paints its separator below the native caption buttons. */
-html[data-platform="win32"][data-chrome-mode="native-overlay"] .app-shell{--app-window-separator:1px;--app-window-band-height:calc(max(var(--app-layout-header-height,0px),var(--app-window-safe-top)) + var(--app-window-separator))}
-html[data-platform="win32"][data-chrome-mode="native-overlay"] ${fusedHeader},
-html[data-platform="win32"][data-chrome-mode="native-overlay"] .app-shell[data-chrome-ready][data-header-mode="standalone"]>.shell-titlebar>.shell-titlebar-content{min-height:var(--app-window-band-height);border-block-end:var(--app-window-separator) solid var(--app-color-border,currentColor)}
-html[data-platform="win32"][data-chrome-mode="native-overlay"] .app-shell[data-chrome-ready][data-header-mode="fused"]>.shell-body>.shell-nav>.shell-nav-chrome{height:var(--app-window-band-height);border-block-end:var(--app-window-separator) solid color-mix(in srgb,currentColor 15%,transparent)}
+html[data-platform="win32"] .app-shell{--app-window-separator:calc(1px * sign(var(--app-window-safe-top)))}
+html[data-platform="win32"] ${fusedHeader},
+html[data-platform="win32"] .app-shell[data-header-mode="standalone"]>.shell-titlebar>.shell-titlebar-content{min-height:calc(var(--app-window-band-height) + var(--app-window-separator));border-block-end:var(--app-window-separator) solid var(--app-color-border,currentColor)}
+html[data-platform="win32"] .app-shell[data-header-mode="fused"]>.shell-body>.shell-nav>.shell-nav-chrome{height:calc(var(--app-window-rail-band) + var(--app-window-separator));border-block-end:var(--app-window-separator) solid color-mix(in srgb,currentColor 15%,transparent)}
 
 @container (max-width:60rem){
  .app-area-columns{--app-layout-visible-auxiliary-span:0px}
@@ -85,7 +97,7 @@ html[data-platform="win32"][data-chrome-mode="native-overlay"] .app-shell[data-c
   .shell-nav{top:anchor(--app-layout-workspace-header bottom,var(--app-layout-navigation-top,0px))}
  }
  .app-shell[data-navigation-open="true"]>.shell-body>.shell-nav{display:flex}
- .app-shell[data-chrome-ready][data-header-mode="fused"]>.shell-body>.shell-nav>.shell-nav-chrome{display:none}
+ .app-shell[data-header-mode="fused"]>.shell-body>.shell-nav>.shell-nav-chrome{display:none}
  .shell-nav-content{padding-top:1rem!important}
 }
 `;
