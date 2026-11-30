@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { logger } from "@repo/server";
-import { cookieName, visualRecordKernel } from "@repo/shared";
+import { cookieName, desktopUserAgentToken, visualRecordKernel } from "@repo/shared";
 import { pino } from "pino";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,20 +13,20 @@ import { defaultPolicy } from "./csp";
 // Supply the build that the Router Vite plugin normally generates. Both response types
 // go through the real request handler and the host's load context.
 vi.mock("virtual:react-router/server-build", async () => {
-  const { loader } = await import("~/root");
+  const root = await import("~/root");
+  const entry = await import("~/entry.server");
   return {
     ssr: true,
     basename: "/",
     routeDiscovery: { mode: "initial", manifestPath: "/__manifest" },
     future: {},
-    assets: {},
-    routes: { root: { id: "root", path: "/settings", module: { loader, default: () => null } } },
-    entry: {
-      module: {
-        default: (_request: Request, status: number) =>
-          new Response("<html></html>", { status, headers: { "Content-Type": "text/html" } }),
-      },
+    assets: {
+      url: "/manifest.js",
+      entry: { module: "/entry.js", imports: [] },
+      routes: { root: { id: "root", module: "/root.js", hasLoader: true } },
     },
+    routes: { root: { id: "root", path: "/settings", module: root } },
+    entry: { module: entry },
     unstable_apiOnly: false,
     unstable_apiServerOrigin: undefined,
     unstable_getCriticalCss: undefined,
@@ -49,6 +49,28 @@ describe("host app", () => {
     expect(getHostApp()).toBe(getHostApp());
     expect(createHostApp()).not.toBe(getHostApp());
   });
+
+  it.each([
+    ["/settings", "Mozilla/5.0", 200, "web", undefined],
+    ["/missing", desktopUserAgentToken({ platform: "linux", osVersion: "6.12" }), 404, "desktop", "linux"],
+  ] as const)(
+    "renders the request environment and document nonce for %s",
+    async (path, userAgent, status, kind, platform) => {
+      const response = await createHostApp({ csp: defaultPolicy(false) }).request(path, {
+        headers: { "user-agent": userAgent },
+      });
+      expect(response.status).toBe(status);
+      const html = await response.text();
+      const documentTag = html.match(/<html\b[^>]*>/)?.[0];
+      expect(documentTag).toContain(`data-environment="${kind}"`);
+      expect(documentTag?.match(/ data-platform="([^"]*)"/)?.[1]).toBe(platform);
+      const nonce = response.headers.get("content-security-policy")?.match(/'nonce-([^']+)'/)?.[1];
+      expect(nonce).toBeTruthy();
+      const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
+    },
+  );
 
   it("leaves SSR cache headers to the application except for HEAD on a nonce document", async () => {
     const app = createHostApp({ csp: defaultPolicy(false) });

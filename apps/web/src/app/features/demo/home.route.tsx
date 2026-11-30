@@ -101,7 +101,7 @@ export default function Home() {
               </select>
             </label>
           </div>
-          <p className={classes.caption}>Host: {environment.shell.kind}.</p>
+          <p className={classes.caption}>Host: {environment.kind}.</p>
         </section>
       </div>
 
