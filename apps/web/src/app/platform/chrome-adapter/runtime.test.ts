@@ -281,6 +281,38 @@ it("clears diagnosticFields after host-mismatch across subsequent disconnect and
   expect(subscribeFailed.getSnapshot().chrome.diagnosticFields).toBeUndefined();
 });
 
+it("keeps notifying subscribers and following the host when an available listener throws", () => {
+  const adapter = createChromeAdapter();
+  const host = bridge();
+  const error = new Error("subscriber failed");
+  const off = adapter.subscribe(
+    vi.fn<() => void>().mockImplementationOnce(() => {
+      throw error;
+    }),
+  );
+  const notified = vi.fn<() => void>();
+  const offNext = adapter.subscribe(notified);
+  const report = vi.spyOn(globalThis, "queueMicrotask").mockImplementation(() => {});
+  try {
+    const stop = adapter.connect(host.value);
+    expect(notified).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledOnce();
+    expect(report.mock.calls[0][0]).toThrow(error);
+    host.emit(1, true);
+    expect(adapter.getSnapshot().chrome).toMatchObject({
+      enhancement: "available",
+      fullscreen: true,
+      diagnostic: undefined,
+    });
+    stop();
+    expect(host.release).toHaveBeenCalledOnce();
+  } finally {
+    report.mockRestore();
+    off();
+    offNext();
+  }
+});
+
 it("publishes a single bridge-failed state when subscribeWindowState throws", () => {
   const adapter = createChromeAdapter();
   const host = bridge();
