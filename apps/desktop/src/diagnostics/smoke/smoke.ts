@@ -16,14 +16,18 @@ const SMOKE_SSE_INTERVAL_MS = 150;
 const SMOKE_ABORT_BOUND_MS = 2_000;
 
 /** Shared with the regression test: execute the same serialized function as the renderer. */
-export const documentHydrationScript = `return await (${waitForDocumentHydration.toString()})(5000);`;
+export const documentHydrationScript = `await (${waitForDocumentHydration.toString()})(5000, ${JSON.stringify(process.platform)})`;
 
-async function waitForDocumentHydration(timeoutMs: number): Promise<boolean> {
+async function waitForDocumentHydration(timeoutMs: number, platform: string): Promise<boolean> {
   const until = Date.now() + timeoutMs;
-  while (document.documentElement.dataset.hydrated !== "true" && Date.now() < until) {
+  const ready = () => {
+    const { hydrated, environment, platform: documentPlatform } = document.documentElement.dataset;
+    return hydrated === "true" && environment === "desktop" && documentPlatform === platform;
+  };
+  while (!ready() && Date.now() < until) {
     await new Promise<void>((resolve) => setTimeout(resolve, 25));
   }
-  return document.documentElement.dataset.hydrated === "true";
+  return ready();
 }
 
 interface Check {
@@ -87,16 +91,15 @@ export async function runSmoke(
     checks[name] = { ok: true, skipped: true, reason };
   };
 
-  const expectedShell = "desktop";
   // `data-hydrated` is set by the root Layout in an effect, so it proves the client bundle loaded,
   // ran and React hydrated; a page whose scripts were blocked or crashed never gets it.
   await check(
     "document",
-    `const d = document.documentElement; const until = Date.now() + 5000; while ((d.dataset.hydrated !== "true" || d.dataset.shell !== "desktop") && Date.now() < until) await new Promise((r) => setTimeout(r, 50)); return { href: location.href, origin: location.origin, shell: d.dataset.shell, platform: d.dataset.platform, hydrated: d.dataset.hydrated === "true" }`,
+    `${documentHydrationScript}; const d = document.documentElement; return { href: location.href, origin: location.origin, environment: d.dataset.environment, platform: d.dataset.platform, hydrated: d.dataset.hydrated === "true" }`,
     (v) =>
       isRecord(v) &&
       v.origin === APP_ORIGIN &&
-      v.shell === expectedShell &&
+      v.environment === "desktop" &&
       v.platform === process.platform &&
       v.hydrated === true,
   );
@@ -222,7 +225,7 @@ export async function runSmoke(
 
   if (layout) {
     try {
-      const result = await runLayoutSmoke(win, expectedShell);
+      const result = await runLayoutSmoke(win);
       checks.layoutMatrix = { ok: result.ok, detail: result };
     } catch (error) {
       checks.layoutMatrix = { ok: false, detail: error instanceof Error ? error.message : String(error) };
@@ -245,12 +248,13 @@ export async function runSmoke(
     });
     await check(
       "documentReload",
-      `const d = document.documentElement; const until = Date.now() + 5000; while (d.dataset.hydrated !== "true" && Date.now() < until) await new Promise((r) => setTimeout(r, 50)); return { hydrated: d.dataset.hydrated, shell: d.dataset.shell, platform: window.desktop?.platform, href: location.href };`,
+      `${documentHydrationScript}; const d = document.documentElement; return { hydrated: d.dataset.hydrated, environment: d.dataset.environment, platform: d.dataset.platform, bridgePlatform: window.desktop?.platform, href: location.href };`,
       (v) =>
         isRecord(v) &&
         v.hydrated === "true" &&
-        v.shell === expectedShell &&
+        v.environment === "desktop" &&
         v.platform === process.platform &&
+        v.bridgePlatform === process.platform &&
         typeof v.href === "string" &&
         isAppUrl(v.href),
     );
@@ -264,11 +268,12 @@ export async function runSmoke(
     await win.loadURL(`${APP_ORIGIN}/__layout_smoke_missing__`);
     await check(
       "routeErrorSafety",
-      `const until = Date.now() + 5000; while ((document.documentElement.dataset.hydrated !== "true" || !document.querySelector("main")?.textContent.includes("404")) && Date.now() < until) await new Promise((r) => setTimeout(r, 25)); const fallback = document.querySelector(".root-chrome-fallback"); const main = document.querySelector("main"); const native = navigator.windowControlsOverlay; const safe = native?.getTitlebarAreaRect(); const top = native?.visible ? safe.y + safe.height : 0; return { error: main?.textContent.includes("404"), shell: document.documentElement.dataset.shell, fallback: !!fallback, height: fallback?.getBoundingClientRect().height, contentTop: main?.getBoundingClientRect().top, safeTop: top };`,
+      `const until = Date.now() + 5000; while ((document.documentElement.dataset.hydrated !== "true" || document.documentElement.dataset.environment !== "desktop" || !document.querySelector("main")?.textContent.includes("404")) && Date.now() < until) await new Promise((r) => setTimeout(r, 25)); const fallback = document.querySelector(".root-chrome-fallback"); const main = document.querySelector("main"); const native = navigator.windowControlsOverlay; const safe = native?.getTitlebarAreaRect(); const top = native?.visible ? safe.y + safe.height : 0; return { error: main?.textContent.includes("404"), environment: document.documentElement.dataset.environment, platform: document.documentElement.dataset.platform, fallback: !!fallback, height: fallback?.getBoundingClientRect().height, contentTop: main?.getBoundingClientRect().top, safeTop: top };`,
       (v) =>
         isRecord(v) &&
         v.error === true &&
-        v.shell === expectedShell &&
+        v.environment === "desktop" &&
+        v.platform === process.platform &&
         v.fallback === true &&
         typeof v.height === "number" &&
         typeof v.contentTop === "number" &&
@@ -298,7 +303,7 @@ export async function runSmoke(
     await check("visualMirrorRestore", pushAndRead(restored), (v) => isDurableMirror(v, restored));
 
     await win.loadURL(returnUrl);
-    await check("returnFromError", documentHydrationScript, (v) => v === true);
+    await check("returnFromError", `return ${documentHydrationScript};`, (v) => v === true);
   } catch (error) {
     checks.routeErrorSafety = { ok: false, detail: error instanceof Error ? error.message : String(error) };
   }

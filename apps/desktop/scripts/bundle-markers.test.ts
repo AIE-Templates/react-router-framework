@@ -11,10 +11,10 @@ import { BUNDLE_MARKERS, checkBundleTexts, desktopNames, hasMarker, RELEASE_DESK
 // Bundle text shaped like minified output.
 const release: Record<Bundle, string> = {
   "main.cjs":
-    'let e=require("electron");var Ft=`remote debugging refused`;let r=process.env.DESKTOP_CHROME_MODE,' +
-    "s={WEB_SHELL_DESKTOP_ENV:process.env.XDG_CURRENT_DESKTOP};X.info({buildProfile:`release`},`build profile`)",
+    'let e=require("electron");var Ft=`remote debugging refused`;let r=process.env.DESKTOP_CHROME_MODE;' +
+    "X.info({buildProfile:`release`},`build profile`)",
   "preload.cjs": 'let e=require("electron");e.contextBridge.exposeInMainWorld(`desktop`,{})',
-  "utility.mjs": "const t=process.env.CLIENT_DIR,n=e.WEB_SHELL_DESKTOP_ENV;process.parentPort.on(`message`,()=>{})",
+  "utility.mjs": "const t=process.env.CLIENT_DIR;process.parentPort.on(`message`,()=>{})",
 };
 const test: Record<Bundle, string> = {
   "main.cjs":
@@ -67,7 +67,7 @@ describe("the markers", () => {
 
   it("list the DESKTOP_* names in code, not the tails of longer names", () => {
     expect(desktopNames(release["main.cjs"])).toEqual(["DESKTOP_CHROME_MODE"]);
-    expect(desktopNames("a.DESKTOP_B_2;WEB_SHELL_DESKTOP_ENV;`DESKTOP_A`;x$DESKTOP_C;DESKTOP_A")).toEqual([
+    expect(desktopNames("a.DESKTOP_B_2;MY_DESKTOP_NAME;`DESKTOP_A`;x$DESKTOP_C;DESKTOP_A")).toEqual([
       "DESKTOP_A",
       "DESKTOP_B_2",
     ]);

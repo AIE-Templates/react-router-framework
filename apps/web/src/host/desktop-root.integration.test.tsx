@@ -44,9 +44,12 @@ describe("root loader", () => {
   it("seeds desktop SSR appearance from the request cookie", () => {
     const visual: VisualRecord = { version: 1, stamp: { t: 1, id: "a" }, preferences: { colorScheme: "light" } };
     const request = new Request("http://localhost/", {
-      headers: { Cookie: visualCookie.name + "=" + encodeURIComponent(visualRecordKernel.encode(visual)) },
+      headers: {
+        Cookie: visualCookie.name + "=" + encodeURIComponent(visualRecordKernel.encode(visual)),
+        "user-agent": desktopUserAgentToken(desktop),
+      },
     });
-    const context = createLoadContext(request, { shell: desktop });
+    const context = createLoadContext(request);
 
     expect(loader(loaderArgs(context, request))).toEqual({
       nonce: undefined,

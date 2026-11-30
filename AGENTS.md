@@ -66,7 +66,7 @@ Keep host logic in apps/web/src/host. app.ts composes createServerApp with Route
 
 Keep source/dist export targets synchronized. Workspace imports use @repo/source. All packages use the same Hono version. API route chains live in packages/server/src/routes and mount under /api; unknown API routes return JSON 404. Browser/app imports from server are type-only via @repo/server/types; host/tests may import implementations.
 
-Loaders/actions call context.get(apiContext) in-process; browser/client loaders use ~/lib/api. In-process calls forward request credentials, ID and cancellation, bypassing API CSRF. Put mutations in actions, never loaders; Router performs action origin checks. Native clients send JSON or matching Origin. Only trust forwarded headers behind a trusted proxy.
+Loaders/actions call context.get(apiContext) in-process; browser/client loaders use ~/lib/api. In-process calls forward request credentials, ID and cancellation, bypassing API CSRF. Put mutations in actions, never loaders; Router performs action origin checks. Native clients send JSON or matching Origin. Only trust forwarded headers behind a trusted proxy. The server entry reads the application UA token for document presentation. Keep origin checks and host authorization independent of that token.
 
 Pass request.signal to upstream fetch. Use createTestContext or a fake apiContext for loader tests and Hono testClient for API routes. Wrap deferred promises in logRejection with the request logger and signal; Router handleError does not capture these rejections. Hono stream/streamText/streamSSE callbacks use rethrowNonErrors and logStreamFailure. Log structured data first through c.var.logger or loggerContext, never console, credentials or full query strings.
 
@@ -76,7 +76,7 @@ In-process server data APIs provide SSR data and cookie forwarding but prevent S
 
 ## Desktop
 
-Electron-specific web adapters live in apps/web/src/app/platform/electron: shell.ts owns the shell context, and visual-source.ts supplies the preload record and fixed window appearance to VisualManager. Import them via ~/platform/electron. Host-dependent Electron root tests live in src/host/desktop-root.integration.test.tsx; keep pure fallback rendering tests beside root.tsx. Core remains free of host protocol implementation.
+Electron-specific web adapters live in apps/web/src/app/platform/electron: visual-source.ts supplies the preload record and fixed window appearance to VisualManager. Import them via ~/platform/electron. Host-dependent Electron root tests live in src/host/desktop-root.integration.test.tsx; keep pure fallback rendering tests beside root.tsx. Core remains free of host protocol implementation.
 
 In apps/desktop, ~/ resolves to src through TypeScript and Vite/Vitest. Application code uses ~/ instead of parent-relative imports. Native Node scripts/ and e2e/ may use standalone import type from ~/; value imports and inline import { type X } are not safe because Node does not resolve the alias. Cross-boundary runtime code uses workspace packages, never relative imports into another app or package source.
 
@@ -86,7 +86,7 @@ apps/desktop uses Vite bundles and electron-builder. Main/preload are CommonJS; 
 
 Install the default-deny permission policy immediately after creating the application session. Keep request/check decisions aligned; only verified application main frames receive explicitly allowed capabilities, and device access is denied. External sub-frame navigation and redirects must not launch the system browser. Production build commands normalize Web and desktop build environments; test and release bundles and the utility use production NODE_ENV. Only dev:desktop builds the dev profile, in watch mode.
 
-Keep the stable application scheme/host/origin and URL check in apps/desktop/src/main/app-url.ts. Do not derive this storage origin from a product rename or APP_ID. Main maps app://app to the internal HTTP origin, injects trustworthy non-GET Origin, and maps redirects back. Host identity comes only from entry configuration, never requests. Server redirects stay relative; request.url is not a public URL. Static files belong solely to the web host. Utility compile cache is in userData.
+Keep the stable application scheme/host/origin and URL check in apps/desktop/src/main/app-url.ts. Do not derive this storage origin from a product rename or APP_ID. Main maps app://app to the internal HTTP origin, injects trustworthy non-GET Origin, and maps redirects back. After installing the permission policy and before creating any window, append desktopUserAgentToken for the current platform and OS version to the persist:app session UA in every profile. The token selects presentation only. Keep privileged operations subject to sender, session and origin validation. Server redirects stay relative; request.url is not a public URL. Static files belong solely to the web host. Utility compile cache is in userData.
 
 Desktop bundles @electron-webhost/port-fetch from npm. Propagate cancellation through request.signal. Transport changes belong in electron-webhost/transport.
 

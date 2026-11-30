@@ -1,6 +1,6 @@
 # Electron web adapters
 
-Keep the Electron shell context and visual-state synchronization here. These adapters may consume Core managers and shared browser-safe contracts; Core must not import host protocol implementations. Root, host code and route modules may compose these adapters.
+Keep Electron visual-state synchronization here. Main appends the application product to the session UA. Web components read the shared AppEnvironment from useAppEnvironment(). Detect native capabilities on the bridge and validate privileged operations in the host. These adapters may consume Core managers and shared browser-safe contracts; Core must not import host protocol implementations. Root, host code and route modules may compose these adapters.
 
 Use ~/platform/electron for application-root imports and ./ for colocated modules. Do not import src/host from application code. Keep true host-dependent tests under src/host with an explicit Node or jsdom environment; retain pure module/component tests beside their sources. Mock paths follow the same alias rules.
 

@@ -7,7 +7,6 @@ declare module "web/build/server/index.js" {
   export function createWebApp(options?: {
     clientDir?: string;
     ssr?: boolean;
-    shell?: import("@repo/shared").AppEnvironment;
     extend?: (app: import("hono").Hono) => void;
   }): {
     fetch(request: Request): Response | Promise<Response>;

@@ -1,17 +1,14 @@
 // @vitest-environment node
 import { logger } from "@repo/server";
-import { type AppEnvironment, cookieName, desktopUserAgentToken, visualRecordKernel } from "@repo/shared";
+import { cookieName, desktopUserAgentToken, visualRecordKernel } from "@repo/shared";
 import { pino } from "pino";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiContext } from "~/lib/api";
 import { loggerContext } from "~/lib/logger";
-import { shellContext } from "~/platform/electron/shell";
 
-import { createHostApp, createLoadContext, developmentShell, getHostApp } from "./app";
+import { createHostApp, createLoadContext, getHostApp } from "./app";
 import { defaultPolicy } from "./csp";
-
-const desktop: AppEnvironment = { kind: "desktop", platform: "darwin", osVersion: "26.1" };
 
 // Supply the build that the Router Vite plugin normally generates. Both response types
 // go through the real request handler and the host's load context.
@@ -114,28 +111,7 @@ describe("host app", () => {
   });
 });
 
-describe("developmentShell", () => {
-  const env = { WEB_SHELL: "desktop", WEB_SHELL_PLATFORM: "darwin", WEB_SHELL_OS_VERSION: "26.1" };
-
-  it("reads WEB_SHELL* in development, for the desktop dev script", () => {
-    expect(developmentShell(env, true)).toEqual({ kind: "desktop", platform: "darwin", osVersion: "26.1" });
-    expect(developmentShell({}, true)).toEqual({ kind: "web" });
-  });
-
-  it("ignores WEB_SHELL* outside development, so a build never bakes in the desktop shell", () => {
-    expect(developmentShell(env, false)).toEqual({ kind: "web" });
-  });
-});
-
 describe("createLoadContext", () => {
-  it("gives loaders the configured shell, defaulting to web", () => {
-    const web = createLoadContext(new Request("https://example.com/"));
-    expect(web.get(shellContext)).toEqual({ kind: "web" });
-
-    const context = createLoadContext(new Request("https://example.com/"), { shell: desktop });
-    expect(context.get(shellContext)).toBe(desktop);
-  });
-
   it("gives loaders a client that calls the API in-process, under the request's ID", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const context = createLoadContext(new Request("https://example.com/page"), { requestId: "req-1" });

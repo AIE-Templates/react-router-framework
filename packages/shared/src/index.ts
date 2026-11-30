@@ -12,7 +12,7 @@ export {
   environmentFromUserAgent,
 } from "./app-environment.ts";
 
-export { type DesktopBridge, type VisualMirrorSnapshot, DESKTOP_VISUAL_IPC, shellFromEnv } from "./desktop-protocol.ts";
+export { type DesktopBridge, type VisualMirrorSnapshot, DESKTOP_VISUAL_IPC } from "./desktop-protocol.ts";
 
 export {
   VISUAL_DEFAULTS,

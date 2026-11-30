@@ -15,6 +15,7 @@ export const REQUEST_HEADERS_TIMEOUT_MS = 60_000;
 
 /** The part of Electron's `Session` the handler needs (structural, so tests can pass a fake). */
 export interface ProtocolSession {
+  getUserAgent(): string;
   protocol: {
     handle(scheme: string, handler: (request: Request & { initiatorOrigin?: string }) => Promise<Response>): void;
   };
@@ -104,6 +105,9 @@ export function registerAppProtocol(
         internalOrigin,
       });
       headers.delete(header);
+      // Chromium adds User-Agent only on its HTTP stack, not to protocol.handle requests. Forward
+      // the session's value so SSR reads the same application token as navigator.userAgent.
+      headers.set("user-agent", session.getUserAgent());
       stripCookieMarkers(headers);
       const cookieRequest = { path: pathname, headers: request.headers, initiatorOrigin: request.initiatorOrigin };
       const cookie = await cookies.cookieHeader(cookieRequest, signal);

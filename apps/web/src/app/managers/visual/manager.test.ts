@@ -60,13 +60,13 @@ afterEach(() => {
 
 it.each(["web", "desktop"] as const)(
   "E18 creates no records on %s connect, event, retry or restore, even for invalid sources",
-  (shell) => {
+  (environment) => {
     localStorage.setItem(key, "{}");
     const write = vi.spyOn(Storage.prototype, "setItem");
     const writeCookie = vi.spyOn(document, "cookie", "set");
     const push = vi.fn<() => Promise<"ok">>();
     const source = nativeSource(() => ({ record: null, pending: false }), push);
-    const options = { initialEnvironment: shell, nativeSource: shell === "desktop" ? source : undefined };
+    const options = { initialEnvironment: environment, nativeSource: environment === "desktop" ? source : undefined };
     const second = createVisualManager({ host: window, ...options });
     const read = localStorage.getItem.bind(localStorage);
     vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce((name) => {

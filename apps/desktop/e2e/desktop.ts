@@ -71,7 +71,7 @@ export async function launch(
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
     // Nothing from a developer's shell that changes what the app does.
-    if (value === undefined || /^(DESKTOP_|WEB_SHELL|ELECTRON_RUN_AS_NODE$|NODE_OPTIONS$)/.test(name)) continue;
+    if (value === undefined || /^(DESKTOP_|ELECTRON_RUN_AS_NODE$|NODE_OPTIONS$)/.test(name)) continue;
     env[name] = value;
   }
   Object.assign(env, spec.env, { DESKTOP_E2E: "1" });

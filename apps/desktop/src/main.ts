@@ -9,7 +9,7 @@ import {
   type CookieIpcOptions,
 } from "@electron-webhost/cookies/main";
 import type { PortFetch } from "@electron-webhost/port-fetch";
-import { PRODUCT_HEADER_HEIGHT, shellFromEnv } from "@repo/shared";
+import { DESKTOP_PLATFORMS, desktopUserAgentToken, PRODUCT_HEADER_HEIGHT } from "@repo/shared";
 import { app, type BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, session } from "electron";
 
 import type { DebugEnv } from "~/debug-env.contract.ts";
@@ -277,6 +277,11 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   let mainWindowReady = false;
   const appSession = session.fromPartition("persist:app");
   installPermissionPolicy(appSession, log);
+  const platform = DESKTOP_PLATFORMS.find((supported) => supported === process.platform);
+  if (!platform) throw new Error("Unsupported desktop platform");
+  appSession.setUserAgent(
+    `${appSession.getUserAgent()} ${desktopUserAgentToken({ platform, osVersion: process.getSystemVersion() })}`,
+  );
   const visualMirror = createVisualMirror(app.getPath("userData"), { log });
   const applyNativeTheme = () => {
     const preference = visualMirror.colorScheme();
@@ -285,18 +290,10 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   applyNativeTheme();
   app.on("before-quit", visualMirror.retryPending);
   app.once("will-quit", visualMirror.onColorSchemeChange(applyNativeTheme));
-  const shell = shellFromEnv({
-    WEB_SHELL: "desktop",
-    WEB_SHELL_PLATFORM: process.platform,
-    WEB_SHELL_OS_VERSION: process.getSystemVersion(),
-    WEB_SHELL_DESKTOP_ENV: process.env.XDG_CURRENT_DESKTOP,
-    WEB_SHELL_SESSION_TYPE: process.env.XDG_SESSION_TYPE,
-  });
-  if (shell.kind !== "desktop") throw new Error("Unsupported desktop platform");
   const requested = process.env.DESKTOP_CHROME_MODE;
   const currentChromePolicy = () =>
     resolveChromePolicy({
-      platform: shell.platform,
+      platform,
       overlayHeight: PRODUCT_HEADER_HEIGHT,
       requestedMode: requested === "system-decorated" || requested === "custom-controls" ? requested : "native-overlay",
       themePreference: visualMirror.colorScheme(),

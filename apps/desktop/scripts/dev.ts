@@ -9,7 +9,6 @@
 import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, watch } from "node:fs";
-import { release } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
@@ -265,23 +264,6 @@ const electron = devElectron(
 );
 
 async function main(): Promise<void> {
-  const shellEnv = {
-    WEB_SHELL: "desktop",
-    WEB_SHELL_PLATFORM: process.platform,
-    // Electron reports the macOS product version, while os.release() reports the Darwin kernel.
-    WEB_SHELL_OS_VERSION:
-      process.platform === "darwin"
-        ? execFileSync("/usr/bin/sw_vers", ["-productVersion"], { encoding: "utf8" }).trim()
-        : release(),
-    ...(process.platform === "linux"
-      ? {
-          WEB_SHELL_DESKTOP_ENV: process.env.XDG_CURRENT_DESKTOP ?? "",
-          WEB_SHELL_SESSION_TYPE: process.env.XDG_SESSION_TYPE ?? "",
-        }
-      : {}),
-    DESKTOP_DEV: "1",
-    DESKTOP_DEV_PORT: String(DEV_PORT),
-  };
   log(`starting react-router dev on ${devServerUrl}`);
   const web = run(
     "pnpm",
@@ -299,7 +281,7 @@ async function main(): Promise<void> {
     ],
     {
       cwd: repoDir,
-      env: shellEnv,
+      env: { DESKTOP_DEV: "1", DESKTOP_DEV_PORT: String(DEV_PORT) },
     },
   );
   // `react-router dev` relaunches itself once with --conditions=development; the server that

@@ -93,15 +93,6 @@ function electronDeps(options: ServerProcessOptions): ServerProcessDeps {
     ...stringEnv(process.env),
     ...(options.compileCacheDir ? { NODE_COMPILE_CACHE: options.compileCacheDir } : {}),
     CLIENT_DIR: options.clientDir,
-    WEB_SHELL: "desktop",
-    WEB_SHELL_PLATFORM: process.platform,
-    WEB_SHELL_OS_VERSION: process.getSystemVersion(),
-    ...(process.platform === "linux"
-      ? {
-          WEB_SHELL_DESKTOP_ENV: process.env.XDG_CURRENT_DESKTOP ?? "",
-          WEB_SHELL_SESSION_TYPE: process.env.XDG_SESSION_TYPE ?? "",
-        }
-      : {}),
     ...options.env,
     // This process hosts the built web app, including when Electron itself is unpackaged.
     // Runtime reads such as the server logger's environment destructuring also need production.

@@ -1,16 +1,23 @@
 import type { Page } from "@playwright/test";
+import { DESKTOP_PLATFORMS, desktopUserAgentToken } from "@repo/shared";
 
 import { expect, test, waitForApp, windowControlsInset } from "./desktop.ts";
 
 // What a driver adds over the in-app smoke (DESKTOP_SMOKE=1): real input events, reloads and
 // navigations made from outside the page, and the window as the main process sees it.
 
-test("the home page loads over app:// as the hydrated desktop document", async ({ desktop: { page } }) => {
+test("the home page loads over app:// as the hydrated desktop document", async ({ desktop: { app, page } }) => {
   expect(page.url()).toBe("app://app/");
   const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-shell", "desktop");
+  await expect(html).toHaveAttribute("data-environment", "desktop");
   await expect(html).toHaveAttribute("data-platform", process.platform);
   await expect(html).toHaveAttribute("data-hydrated", "true");
+  const platform = DESKTOP_PLATFORMS.find((supported) => supported === process.platform);
+  if (!platform) throw new Error("Unsupported desktop platform");
+  const osVersion = await app.evaluate(() => process.getSystemVersion());
+  expect(await page.evaluate(() => navigator.userAgent)).toContain(
+    ` ${desktopUserAgentToken({ platform, osVersion })}`,
+  );
 });
 
 test("a reload serves and hydrates the document again", async ({ desktop: { page } }) => {
@@ -105,6 +112,8 @@ test("an unknown path renders the 404 page, and the app recovers from it", async
   expect(response?.status()).toBe(process.env.SSR === "false" ? 200 : 404);
   await waitForApp(page);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-environment", "desktop");
+  await expect(page.locator("html")).toHaveAttribute("data-platform", process.platform);
   await page.goto("app://app/");
   await waitForApp(page);
 });

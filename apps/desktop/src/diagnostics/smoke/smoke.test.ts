@@ -35,25 +35,30 @@ describe("sseStreamed", () => {
 });
 
 describe("return-from-error renderer hydration check", () => {
-  it.each<{ initial?: string; after?: string; expected: boolean }>([
+  it.each<{ initial?: string; after?: string; environment?: string; platform?: string; expected: boolean }>([
     { expected: false },
     { initial: "false", expected: false },
     { initial: "true", expected: true },
+    { initial: "true", environment: "web", expected: false },
+    { initial: "true", platform: "other", expected: false },
     { after: "true", expected: true },
     { initial: "false", after: "true", expected: true },
-  ])("requires an actual hydrated document: %j", async ({ initial, after, expected }) => {
-    let elapsed = 0;
-    const dataset = { hydrated: initial };
-    const result: unknown = await runInNewContext(`(async () => { ${documentHydrationScript} })()`, {
-      document: { documentElement: { dataset } },
-      Date: { now: () => elapsed },
-      setTimeout: (callback: () => void, ms: number) => {
-        elapsed += ms;
-        if (after !== undefined) dataset.hydrated = after;
-        callback();
-      },
-    });
-    expect(result).toBe(expected);
-    expect(elapsed).toBe(expected ? (initial === "true" ? 0 : 25) : 5000);
-  });
+  ])(
+    "requires an actual hydrated document: %j",
+    async ({ initial, after, environment = "desktop", platform = process.platform, expected }) => {
+      let elapsed = 0;
+      const dataset = { hydrated: initial, environment, platform };
+      const result: unknown = await runInNewContext(`(async () => ${documentHydrationScript})()`, {
+        document: { documentElement: { dataset } },
+        Date: { now: () => elapsed },
+        setTimeout: (callback: () => void, ms: number) => {
+          elapsed += ms;
+          if (after !== undefined) dataset.hydrated = after;
+          callback();
+        },
+      });
+      expect(result).toBe(expected);
+      expect(elapsed).toBe(expected ? (initial === "true" ? 0 : 25) : 5000);
+    },
+  );
 });

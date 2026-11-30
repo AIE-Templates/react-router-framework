@@ -34,6 +34,8 @@ it("DC-23: the production predicate follows a changed application scheme and hos
 
 type Handler = (request: Request) => Promise<Response>;
 
+const SESSION_USER_AGENT = "Mozilla/5.0 Chrome/150.0 framework-app-desktop/1 (darwin; 26.1)";
+
 const log: Logger = {
   debug: vi.fn<Logger["debug"]>(),
   info: vi.fn<Logger["info"]>(),
@@ -54,6 +56,7 @@ function setup(
   const onError = vi.fn<ProtocolSession["webRequest"]["onErrorOccurred"]>();
   const onCompleted = vi.fn<ProtocolSession["webRequest"]["onCompleted"]>();
   const session: ProtocolSession = {
+    getUserAgent: () => SESSION_USER_AGENT,
     webRequest: { onBeforeSendHeaders: before, onErrorOccurred: onError, onCompleted },
     protocol: {
       handle: (scheme, h) => {
@@ -274,6 +277,7 @@ describe("registerAppProtocol with the cookie jar", () => {
     const next = networkHeaders(9, { "X-App-Protocol-Request": headers["x-app-protocol-request"] });
     expect(await (await handle(`${APP_ORIGIN}/path`, { headers: next })).text()).toBe("ok");
     expect(upstream.mock.calls[0][0].headers.has("x-app-protocol-request")).toBe(false);
+    expect(upstream.mock.calls[0][0].headers.get("user-agent")).toBe(SESSION_USER_AGENT);
   });
 
   it("returns the response only after the store writes and the flush, without Set-Cookie", async () => {

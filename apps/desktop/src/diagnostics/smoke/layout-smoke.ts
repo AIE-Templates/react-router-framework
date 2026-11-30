@@ -8,7 +8,7 @@ export interface LayoutSmokeResult {
 }
 
 /** Real Chromium checks: container queries, actual overflow and area state across widths. */
-export async function runLayoutSmoke(win: BrowserWindow, expectedShell: "desktop" | "web"): Promise<LayoutSmokeResult> {
+export async function runLayoutSmoke(win: BrowserWindow): Promise<LayoutSmokeResult> {
   const original = win.getContentBounds();
   const backgroundThrottling = win.webContents.getBackgroundThrottling();
   // Keep frame-based checks running when another app covers the smoke window.
@@ -102,7 +102,7 @@ export async function runLayoutSmoke(win: BrowserWindow, expectedShell: "desktop
               });
               const standaloneTitlebarDrag = shell.dataset.headerMode !== 'standalone' || getComputedStyle(document.querySelector('.shell-titlebar-content')).getPropertyValue('app-region') === 'drag';
               const correctPanels = sidebarPosition === (mode === 'compact' ? 'absolute' : 'static') && auxiliaryPosition === (mode === 'expanded' ? 'static' : 'absolute');
-              return { ok: standaloneTitlebarDrag && nativeDrag && navigationInteractive && standaloneHeight && correctNav && correctPanels && overflow.length === 0 && overlaps === 0 && input.value === 'Retained through all widths' && shell.dataset.headerMode === ${JSON.stringify(header)} && document.documentElement.dataset.shell === ${JSON.stringify(expectedShell)}, shell: ${JSON.stringify(shell)}, header: ${JSON.stringify(header)}, direction: ${JSON.stringify(direction)}, width: innerWidth, areaWidth, mode, sidebarPosition, auxiliaryPosition, correctNav, expectedWindowHeight, separator, safeBottom, devicePixelRatio, headerRegions, standaloneTitlebarDrag, nativeDrag, navigationInteractive, standaloneHeight, overflow, overlaps, draft: input.value, fallbackHeight: document.querySelector('.root-chrome-fallback').getBoundingClientRect().height };
+              return { ok: standaloneTitlebarDrag && nativeDrag && navigationInteractive && standaloneHeight && correctNav && correctPanels && overflow.length === 0 && overlaps === 0 && input.value === 'Retained through all widths' && shell.dataset.headerMode === ${JSON.stringify(header)} && document.documentElement.dataset.environment === "desktop" && document.documentElement.dataset.platform === ${JSON.stringify(process.platform)}, shell: ${JSON.stringify(shell)}, header: ${JSON.stringify(header)}, direction: ${JSON.stringify(direction)}, width: innerWidth, areaWidth, mode, sidebarPosition, auxiliaryPosition, correctNav, expectedWindowHeight, separator, safeBottom, devicePixelRatio, headerRegions, standaloneTitlebarDrag, nativeDrag, navigationInteractive, standaloneHeight, overflow, overlaps, draft: input.value, fallbackHeight: document.querySelector('.root-chrome-fallback').getBoundingClientRect().height };
             `);
             const judged = judgeHeaderRegions(result);
             cases.push(judged);

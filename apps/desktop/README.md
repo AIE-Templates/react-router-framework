@@ -4,6 +4,8 @@ Electron hosts the shared web application through `app://app`. Main maps request
 
 The [host specification](../../docs/specs/electron-shell.spec.md), [layout specification](../../docs/specs/layout.spec.md) and [native window policy](../../docs/specs/window-chrome.spec.md) define the contracts and rationale.
 
+Main appends the application product to the existing UA of the `persist:app` session before creating any window. All profiles use the same token, including development and Playwright launches. SSR reads the request UA, and a static SPA adopts the desktop environment after hydration. To preview the desktop presentation in a browser, override its UA in DevTools, append e.g. ` framework-app-desktop/1 (win32; 10.0.26100)` to the existing UA, and reload. Native capabilities still require the Electron bridge and host validation.
+
 ## Commands
 
 ```bash

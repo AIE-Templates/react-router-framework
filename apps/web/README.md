@@ -27,7 +27,7 @@ Use an isolated browser. Check the first page hydrates, route changes and reload
 
 SSR keeps React Router's default lazy route discovery. It sends the initially matched route metadata and discovers other paths through `/__manifest`; rendered links normally start discovery ahead of a click. Large route tables benefit from the smaller initial manifest. For small apps with frequent programmatic navigations to new dynamic paths, consider `routeDiscovery: { mode: "initial" }` in `react-router.config.ts`. This sends all route metadata initially, while route code remains split. SPA already uses initial discovery; do not force lazy discovery there.
 
-Compare initial document size and first visits to new dynamic paths before choosing. Manifest discovery, server-loader `.data` requests and application API calls are separate costs; changing discovery does not eliminate loader requests. Web and desktop share the same build, so assess both hosts rather than selecting a build setting from runtime shell identity.
+Compare initial document size and first visits to new dynamic paths before choosing. Manifest discovery, server-loader `.data` requests and application API calls are separate costs; changing discovery does not eliminate loader requests. Web and desktop share the same build, so assess both hosts rather than selecting a build setting from the runtime application environment.
 
 The root keeps default revalidation. A custom `shouldRevalidate` defines the freshness contract of its own loader, including explicit refreshes and mutations. Equal current/next URLs are not an explicit-refresh signal: `revalidate()` during a pending navigation targets the destination URL. If optimizing a known navigation with `defaultShouldRevalidate: false`, check every reused loader affected by that call, not just root. Keep dynamic identity and resource invalidation explicit; CSP nonces stay fixed for the document independently of loader refreshes.
 
@@ -129,8 +129,8 @@ Custom layouts read `--app-window-safe-top`, `--app-window-safe-left` and `--app
 
 ## Electron adapters
 
-The Electron shell context lives in `~/platform/electron/shell`. The visual adapter supplies the document-start mirror sample and fixed window appearance to prepaint, then discovers the synchronous read and asynchronous push methods on connection. Application code never imports `src/host`; host integration can import the adapters through `~/`.
+Electron main appends the desktop product to the application session UA before opening a window. To preview desktop presentation in a browser, override the existing UA in DevTools, append a space and the product (for example `framework-app-desktop/1 (win32; 10.0.26100)`), and reload. The visual adapter supplies the document-start mirror sample and fixed window appearance to prepaint, then discovers the synchronous read and asynchronous push methods on connection. Application code never imports `src/host`; host integration can import the adapters through `~/`.
 
-`src/host/desktop-root.integration.test.tsx` covers Electron root host facts with an explicit jsdom environment and real host context.
+`src/host/desktop-root.integration.test.tsx` covers the desktop document environment and visual request cookie with an explicit jsdom environment and real host context.
 
 Add visual settings as keys in the `VisualManager` record. Keep settings used only by the native layer, or that can take effect after first paint, in Electron main (for example with `electron-store`). Use ordinary cookies for non-visual values the first SSR frame needs.

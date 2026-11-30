@@ -5,8 +5,6 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { AppEnvironment } from "@repo/shared";
-import { Hono } from "hono";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { defaultPolicy } from "./csp";
@@ -323,38 +321,6 @@ describe("with server rendering", () => {
 
     expect(response.status).toBe(500);
     expect(await response.text()).not.toBe(SHELL);
-  });
-});
-
-// What reaches React Router, seen from a server that mounts the web app (as the README shows):
-// after next(), c.var.shell holds the shell passed to the Router load context.
-async function shellSeenByReactRouter(web: Hono) {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  let seen: AppEnvironment | undefined;
-  const gateway = new Hono();
-  gateway.use(async (c, next) => {
-    await next();
-    seen = c.var.shell;
-  });
-  gateway.route("/", web);
-  await gateway.request("/some/route");
-  return seen;
-}
-
-describe("shell", () => {
-  it("passes the configured shell to React Router, defaulting to web", async () => {
-    expect(await shellSeenByReactRouter(createWebApp({ clientDir, ssr: true }))).toEqual({ kind: "web" });
-    const shell = { kind: "desktop", platform: "win32", osVersion: "10.0.26100" } as const;
-    expect(await shellSeenByReactRouter(createWebApp({ clientDir, ssr: true, shell }))).toEqual(shell);
-  });
-
-  it("serves static files and the API in both shells", async () => {
-    for (const shell of [{ kind: "web" }, { kind: "desktop", platform: "linux", osVersion: "6.8" }] as const) {
-      const web = createWebApp({ clientDir, ssr: false, shell });
-      expect(await (await web.request("/favicon.ico")).text()).toBe("icon");
-      expect(await (await web.request("/api/health")).json()).toEqual({ status: "ok" });
-      expect(await (await web.request("/some/route")).text()).toBe(SHELL);
-    }
   });
 });
 

@@ -16,7 +16,7 @@ Application and browser code imports only server types through `@repo/server/typ
 
 CSRF protects browser API mutations (`Origin`, JSON content type, and explicit `ALLOWED_ORIGINS` for credentialed cross-origin clients). Because in-process calls bypass API CSRF, mutations must live in Router actions (which enforce Router origin checks), never in loaders reachable from cross-site navigation.
 
-The server entry parses the request's user agent with `environmentFromUserAgent` from `@repo/shared`. It provides `AppEnvironment` through `DocumentEnvironmentContext` even for 404 and root loader error documents. The environment is a presentation hint. Privileged operations require bridge capability detection and host validation.
+The server entry parses the request's user agent with `environmentFromUserAgent` from `@repo/shared`. It provides `AppEnvironment` through `DocumentEnvironmentContext` even for 404 and root loader error documents. Electron sets the application product on its session before opening a window. The utility serves the same Web host and receives the UA with the document request. The environment is a presentation hint. Privileged operations require bridge capability detection and host validation.
 
 Only trust forwarded protocol and host headers when `TRUST_PROXY` is explicitly enabled behind a trusted TLS-terminating proxy. Server redirects stay relative; an embedded host's internal request URL is not a public origin.
 
