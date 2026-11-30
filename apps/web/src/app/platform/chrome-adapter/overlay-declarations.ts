@@ -5,6 +5,15 @@ interface DocumentDeclarations {
   releases: Map<string, { revision: number; failed: boolean }>;
 }
 
+function canRetryRelease(result: OverlayAppearanceResult) {
+  return (
+    result.status === "rejected" &&
+    (result.reason === "native-update-failed" ||
+      result.reason === "bridge-unavailable" ||
+      result.reason === "desktop-bridge-failed")
+  );
+}
+
 // Separate bundles in the same renderer realm must share the host document's sequence.
 const registryKey = Symbol.for("WindowChromeBridge.declarations.v1");
 function declarations(bridge: WindowChromeBridge) {
@@ -40,7 +49,7 @@ export function connectOverlayDeclarations(bridge: WindowChromeBridge, isCurrent
     } else {
       const pending = document.releases.get(owner);
       if (pending?.revision === revision) {
-        if (result.status === "rejected") pending.failed = true;
+        if (canRetryRelease(result)) pending.failed = true;
         else document.releases.delete(owner);
       }
     }
@@ -62,7 +71,7 @@ export function connectOverlayDeclarations(bridge: WindowChromeBridge, isCurrent
         if (!isCurrent() || document.revision !== revision) return isCurrent() ? result : changed;
         revision++;
         const outcome = await write(released, null);
-        if (outcome.status !== "applied") return isCurrent() ? outcome : changed;
+        if (canRetryRelease(outcome)) return isCurrent() ? outcome : changed;
       }
       if (isCurrent() && document.revision === revision) result = await write(owner, appearance);
     }

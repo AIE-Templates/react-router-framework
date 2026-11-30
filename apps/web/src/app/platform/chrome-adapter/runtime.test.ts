@@ -465,3 +465,46 @@ it("does not replay a superseded appearance when a handoff retry completes late"
   await takeover;
   expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ owner: "next", appearance: { height: 50 } }));
 });
+
+it.each([
+  ["invalid-appearance", false],
+  ["untrusted-sender", false],
+  ["stale-document", false],
+  ["invalid-appearance", true],
+] as const)(
+  "keeps %s releases out of another owner's handoff (transient first: %s)",
+  async (reason, transientFirst) => {
+    const adapter = createChromeAdapter();
+    const host = bridge();
+    let badCalls = 0;
+    let held: string | undefined;
+    let releaseUnavailable = true;
+    host.value.declareOverlayAppearance = async ({ owner, appearance }) => {
+      if (owner === "bad owner!") {
+        badCalls++;
+        return { status: "rejected", reason: transientFirst && badCalls === 1 ? "bridge-unavailable" : reason };
+      }
+      if (appearance && held && held !== owner) return { status: "rejected", reason: "appearance-owner-conflict" };
+      if (!appearance && releaseUnavailable) return { status: "rejected", reason: "native-update-failed" };
+      held = appearance ? owner : undefined;
+      return { status: "applied", appearance: appearance ?? {} };
+    };
+    const stop = adapter.connect(host.value);
+    try {
+      await adapter.declareOverlayAppearance("first", { height: 48 });
+      expect(await adapter.declareOverlayAppearance("bad owner!", null)).toMatchObject({
+        reason: transientFirst ? "bridge-unavailable" : reason,
+      });
+      expect(await adapter.declareOverlayAppearance("first", null)).toMatchObject({ reason: "native-update-failed" });
+      releaseUnavailable = false;
+      expect(await adapter.declareOverlayAppearance("next", { height: 40 })).toMatchObject({ status: "applied" });
+      expect(held).toBe("next");
+      expect(badCalls).toBe(transientFirst ? 2 : 1);
+      await adapter.declareOverlayAppearance("bad owner!", null);
+    } finally {
+      releaseUnavailable = false;
+      stop();
+    }
+    expect(badCalls).toBe(transientFirst ? 3 : 2);
+  },
+);
