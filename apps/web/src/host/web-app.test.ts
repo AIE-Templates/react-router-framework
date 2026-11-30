@@ -338,7 +338,7 @@ async function seenByReactRouter(web: Hono) {
   });
   gateway.route("/", web);
   await gateway.request("/some/route", {
-    headers: { "x-desktop-titlebar": "custom", "x-desktop-fullscreen": "1" },
+    headers: { "x-desktop-titlebar": "custom" },
   });
   return seen;
 }
@@ -361,7 +361,7 @@ describe("shell", () => {
 
     expect(await seenByReactRouter(createWebApp({ clientDir, ssr: true, shell }))).toEqual({
       shell,
-      desktop: { titlebar: "custom", chromeMode: "system-decorated", fullscreen: true, prefs: {} },
+      desktop: { titlebar: "custom", prefs: {} },
       titlebar: "custom",
     });
   });

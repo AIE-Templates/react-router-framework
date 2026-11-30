@@ -1,7 +1,6 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-import { DESKTOP_BOOTSTRAP_ARGUMENT, type DesktopBootstrap } from "@repo/shared";
 import {
   app,
   Menu,
@@ -16,7 +15,7 @@ import {
 import { isAppUrl } from "./app-url.ts";
 import type { BootProfile } from "./boot-profile.ts";
 import { chromeAppearance, chromeWindowOptions, type ChromePolicy } from "./chrome-policy.ts";
-import { installWindowChrome } from "./chrome.ts";
+import { installWindowTheme } from "./chrome.ts";
 import { redactLogUrls, safeUrl } from "./log-url.ts";
 import type { Logger } from "./log.ts";
 import type { VisualMirror } from "./visual-mirror.ts";
@@ -39,7 +38,7 @@ export interface WindowOptions {
    * for the smoke. Never in a release build.
    */
   logRendererConsole?: boolean;
-  chrome?: { bootstrap: DesktopBootstrap; currentPolicy: () => ChromePolicy; visualMirror: VisualMirror };
+  chrome?: { currentPolicy: () => ChromePolicy; visualMirror: VisualMirror };
 }
 
 const CASCADE_STEP = 24;
@@ -111,10 +110,7 @@ function nativeOptions({ session, preloadPath, chrome, appVersion, fixedAppearan
       webviewTag: false,
       // Release builds have no DevTools. Every window gets these options, renderer-opened ones too.
       ...(DESKTOP_BUILD_PROFILE === "release" ? { devTools: false } : {}),
-      additionalArguments: [
-        `--desktop-app-version=${appVersion}`,
-        ...(chrome ? [`${DESKTOP_BOOTSTRAP_ARGUMENT}${JSON.stringify(chrome.bootstrap)}`] : []),
-      ],
+      additionalArguments: [`--desktop-app-version=${appVersion}`],
     },
   };
 }
@@ -159,14 +155,7 @@ export function configureWindow(
     });
   });
   if (chrome && policy) {
-    installWindowChrome(
-      win,
-      policy,
-      (event) => isTrustedSender(event, win),
-      log,
-      chrome.visualMirror,
-      options.fixedAppearance,
-    );
+    installWindowTheme(win, policy, log, chrome.visualMirror, options.fixedAppearance);
     log.info(
       {
         requestedMode: policy.requestedMode,

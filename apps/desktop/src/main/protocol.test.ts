@@ -37,8 +37,6 @@ type Handler = (request: Request) => Promise<Response>;
 
 const desktop = (): DesktopRequest => ({
   titlebar: "native",
-  chromeMode: "system-decorated",
-  fullscreen: false,
   prefs: {},
 });
 

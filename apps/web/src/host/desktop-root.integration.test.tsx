@@ -21,8 +21,6 @@ import { createTestContext } from "./testing";
 const desktop: Shell = { kind: "desktop", platform: "darwin", osVersion: "26.1" };
 const facts: DesktopRequest = {
   titlebar: "custom",
-  chromeMode: "system-decorated",
-  fullscreen: true,
   prefs: { theme: "light" },
 };
 
@@ -50,7 +48,7 @@ describe("root loader", () => {
     });
   });
 
-  it("seeds desktop SSR appearance from the request cookie along with shell and window facts", () => {
+  it("seeds desktop SSR appearance from the request cookie along with host identity and preferences", () => {
     const visual: VisualRecord = { version: 1, stamp: { t: 1, id: "a" }, preferences: { colorScheme: "light" } };
     const request = new Request("http://localhost/", {
       headers: { Cookie: visualCookie.name + "=" + encodeURIComponent(visualRecordKernel.encode(visual)) },
@@ -96,7 +94,7 @@ function PeerPreference() {
 }
 
 describe("Layout", () => {
-  it("renders the desktop shell and platform without window chrome attributes on the server", () => {
+  it("renders the desktop shell and platform on the server", () => {
     const context = createLoadContext(new Request("http://localhost/"), { shell: desktop, desktop: facts });
     const data = loader(loaderArgs(context));
     const Stub = createRoutesStub([{ id: "root", path: "/", Component: () => <Layout>page</Layout> }], context);
@@ -104,9 +102,6 @@ describe("Layout", () => {
     const root = new DOMParser().parseFromString(html, "text/html").documentElement;
     expect(root.dataset.shell).toBe("desktop");
     expect(root.dataset.platform).toBe("darwin");
-    expect(
-      root.getAttributeNames().filter((name) => /^(data-chrome-|data-titlebar$|data-fullscreen$)/.test(name)),
-    ).toEqual([]);
   });
 
   it("keeps host identity after hydration without preload", async () => {
@@ -123,9 +118,6 @@ describe("Layout", () => {
     const bridge: DesktopBridge = {
       platform: "darwin",
       version: "1",
-      bootstrap: { protocolVersion: 1, shell: desktop, mode: "system-decorated" },
-      subscribeWindowState: () => () => {},
-      declareOverlayAppearance: async () => ({ status: "unsupported", reason: "system-decorated" }),
       visualSeed: null,
       readVisual,
       pushVisual,

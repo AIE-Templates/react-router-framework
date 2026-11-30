@@ -23,7 +23,7 @@ export interface ProtocolSession {
     onBeforeSendHeaders(
       filter: WebRequestFilter,
       listener: (
-        details: { id: number; webContentsId?: number; resourceType?: string; requestHeaders: Record<string, string> },
+        details: { id: number; resourceType?: string; requestHeaders: Record<string, string> },
         next: (response: { requestHeaders: Record<string, string> }) => void,
       ) => void,
     ): void;
@@ -37,8 +37,8 @@ export interface AppProtocolOptions {
   upstream: PortFetch;
   /** The server's origin, as the mapped URLs name it. */
   internalOrigin: string;
-  /** The window's current title bar mode, full-screen state and preferences, injected per request. */
-  desktop: (contentsId?: number) => DesktopRequest;
+  /** The host's title bar hint and current preferences, injected per request. */
+  desktop: () => DesktopRequest;
   /** The server's cookies, which Chromium does not keep for `app://` (HOST-09). */
   cookies: Pick<CookieJar, "cookieHeader" | "storeResponseCookies">;
   log: Logger;
@@ -64,15 +64,14 @@ export function registerAppProtocol(
   // shapeRequestHeaders strips it upstream. Electron allows one listener per webRequest event.
   const header = "x-desktop-protocol-request";
   const prefix = randomUUID() + ":";
-  const pending = new Map<string, { controller: AbortController; contentsId?: number; mainDocument: boolean }>();
+  const pending = new Map<string, { controller: AbortController; mainDocument: boolean }>();
   session.webRequest.onBeforeSendHeaders(
     { urls: [APP_ORIGIN + "/*"] },
-    ({ id, webContentsId, resourceType, requestHeaders }, next) => {
+    ({ id, resourceType, requestHeaders }, next) => {
       const key = prefix + id;
       if (!pending.has(key))
         pending.set(key, {
           controller: new AbortController(),
-          contentsId: webContentsId,
           mainDocument: resourceType === "mainFrame",
         });
       for (const name of Object.keys(requestHeaders)) {
@@ -105,7 +104,7 @@ export function registerAppProtocol(
       const headers = shapeRequestHeaders(request.headers, {
         method: request.method,
         initiatorOrigin: request.initiatorOrigin,
-        desktop: desktop(entry?.contentsId),
+        desktop: desktop(),
         internalOrigin,
       });
       stripCookieMarkers(headers);

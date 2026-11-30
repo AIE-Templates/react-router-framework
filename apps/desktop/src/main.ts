@@ -9,13 +9,7 @@ import {
   type CookieIpcOptions,
 } from "@electron-webhost/cookies/main";
 import type { PortFetch } from "@electron-webhost/port-fetch";
-import {
-  DESKTOP_PREFS_IPC,
-  PRODUCT_HEADER_HEIGHT,
-  shellFromEnv,
-  type DesktopBootstrap,
-  type DesktopRequest,
-} from "@repo/shared";
+import { DESKTOP_PREFS_IPC, PRODUCT_HEADER_HEIGHT, shellFromEnv, type DesktopRequest } from "@repo/shared";
 import { app, type BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, session } from "electron";
 
 import type { DebugEnv } from "~/debug-env.contract.ts";
@@ -312,12 +306,12 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
       darkColors: nativeTheme.shouldUseDarkColors,
     });
   const chromePolicy = currentChromePolicy();
-  const bootstrap: DesktopBootstrap = { protocolVersion: 1, shell, mode: chromePolicy.resolvedMode };
+
   if (chromePolicy.fallbackReason) log.info({ reason: chromePolicy.fallbackReason }, "using system window decoration");
   const preloadPath = join(__dirname, "preload.cjs");
   const registry = createWindowRegistry({
     session: appSession,
-    chrome: { bootstrap, currentPolicy: currentChromePolicy, visualMirror },
+    chrome: { currentPolicy: currentChromePolicy, visualMirror },
     preloadPath,
     appVersion: app.getVersion(),
     log,
@@ -351,10 +345,9 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
       }
     },
   );
-  const desktop = (contentsId?: number): DesktopRequest => ({
+  const desktop = (): DesktopRequest => ({
     titlebar: chromePolicy.resolvedMode === "system-decorated" ? "native" : "custom",
-    chromeMode: chromePolicy.resolvedMode,
-    fullscreen: registry.byContentsId(contentsId)?.isFullScreen() ?? false,
+
     prefs: prefsStore.current(),
   });
 
@@ -489,6 +482,7 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
     if (debug.smoke || run.modes.bench) throw err;
   });
   await run.start({
+    nativeOverlay: chromePolicy.resolvedMode === "native-overlay",
     window: first.window,
     log,
     bootProfile: profile,

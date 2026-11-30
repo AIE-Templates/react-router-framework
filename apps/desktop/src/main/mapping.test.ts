@@ -14,8 +14,6 @@ import {
 
 const desktop = {
   titlebar: "native" as const,
-  chromeMode: "system-decorated" as const,
-  fullscreen: false,
   prefs: { theme: "dark" },
 };
 
@@ -52,7 +50,6 @@ describe("shapeRequestHeaders", () => {
     expect(headers.get("accept")).toBe("text/html");
     expect(headers.has("host")).toBe(false);
     expect(headers.get("x-desktop-titlebar")).toBe("native");
-    expect(headers.get("x-desktop-fullscreen")).toBe("0");
     expect(headers.get("x-desktop-prefs")).toBe('{"theme":"dark"}');
   });
 
@@ -90,12 +87,11 @@ describe("shapeRequestHeaders", () => {
   it("drops x-desktop-* headers a page sent", () => {
     const headers = shapeRequestHeaders(new Headers({ "x-desktop-titlebar": "custom", "x-desktop-evil": "1" }), {
       method: "GET",
-      desktop: { ...desktop, fullscreen: true },
+      desktop,
     });
 
     expect(headers.get("x-desktop-titlebar")).toBe("native");
     expect(headers.has("x-desktop-evil")).toBe(false);
-    expect(headers.get("x-desktop-fullscreen")).toBe("1");
   });
 });
 

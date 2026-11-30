@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test, waitForApp } from "./desktop.ts";
+import { expect, test, waitForApp, windowControlsInset } from "./desktop.ts";
 
 // What a driver adds over the in-app smoke (DESKTOP_SMOKE=1): real input events, reloads and
 // navigations made from outside the page, and the window as the main process sees it.
@@ -18,7 +18,7 @@ test("a reload serves and hydrates the document again", async ({ desktop: { page
   await page.reload();
   await waitForApp(page);
   expect(await page.evaluate(() => Reflect.get(window, "e2eBeforeReload"))).toBeUndefined();
-  expect(await page.evaluate(() => typeof window.desktop?.subscribeWindowState)).toBe("function");
+  expect(await page.evaluate(() => window.desktop?.platform)).toBe(process.platform);
 });
 
 test("a custom layout can own native clearance independently of its drag region", async ({ desktop: { page } }) => {
@@ -132,16 +132,6 @@ test("the window is shown, confined to app://app and has the trusted bridge", as
     return { count: BrowserWindow.getAllWindows().length, visible: w?.isVisible(), url: w?.webContents.getURL() };
   });
   expect(win).toEqual({ count: 1, visible: true, url: "app://app/" });
-  const bridge = await page.evaluate(async () => {
-    const desktop = window.desktop!;
-    let stop: (() => void) | undefined;
-    const state = await new Promise((resolve) => {
-      stop = desktop.subscribeWindowState(resolve);
-    });
-    stop?.();
-    return { mode: desktop.bootstrap?.mode, platform: desktop.platform, state };
-  });
-  expect(bridge.platform).toBe(process.platform);
-  expect(bridge.mode).toBe("native-overlay");
-  expect(bridge.state).toMatchObject({ maximized: false, fullscreen: false });
+  expect(await page.evaluate(() => window.desktop?.platform)).toBe(process.platform);
+  await expect.poll(() => page.evaluate(windowControlsInset)).toBeGreaterThan(0);
 });

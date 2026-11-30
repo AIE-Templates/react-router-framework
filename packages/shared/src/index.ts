@@ -6,21 +6,6 @@ export { serializeVisualCookie, visualCookie } from "./visual-cookie.ts";
 export { DESKTOP_PLATFORMS, type DesktopPlatform, type Shell, WEB_SHELL } from "./shell.ts";
 
 export {
-  type ChromeMode,
-  type DesktopBootstrap,
-  type WindowChromeBridge,
-  type DesktopWindowState,
-  type OverlayAppearance,
-  type OverlayAppearanceDeclaration,
-  parseOverlayDeclaration,
-  supportsOverlayAppearance,
-  type OverlayAppearanceResult,
-  isDesktopWindowState,
-  parseDesktopBootstrap,
-  parseOverlayAppearance,
-} from "./window-chrome.ts";
-
-export {
   DESKTOP_HEADER_PREFIX,
   DESKTOP_HEADERS,
   type DesktopPrefs,
@@ -46,15 +31,7 @@ export {
   sanitizePreferences,
 } from "./preferences.ts";
 
-export {
-  type DesktopBridge,
-  type VisualMirrorSnapshot,
-  DESKTOP_VISUAL_IPC,
-  DESKTOP_BOOTSTRAP_ARGUMENT,
-  DESKTOP_CHROME_IPC,
-  desktopBootstrapFromArguments,
-  shellFromEnv,
-} from "./desktop-protocol.ts";
+export { type DesktopBridge, type VisualMirrorSnapshot, DESKTOP_VISUAL_IPC, shellFromEnv } from "./desktop-protocol.ts";
 
 export {
   VISUAL_DEFAULTS,

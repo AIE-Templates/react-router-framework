@@ -27,6 +27,7 @@ export interface DiagnosticModes {
 export interface MainRunContext {
   /** The main window, after its first document loaded. */
   window: BrowserWindow;
+  nativeOverlay: boolean;
   log: Logger;
   bootProfile: BootProfile;
   /** Pages come from `react-router dev`, not the utility. */

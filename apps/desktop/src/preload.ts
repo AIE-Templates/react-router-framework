@@ -1,15 +1,8 @@
 import { installServiceWorkerCookiePreload, installWindowCookiePreload } from "@electron-webhost/cookies/preload";
 import {
   applyPreference,
-  DESKTOP_CHROME_IPC,
   DESKTOP_PREFS_IPC,
   type DesktopBridge,
-  type DesktopWindowState,
-  type OverlayAppearanceResult,
-  desktopBootstrapFromArguments,
-  isDesktopWindowState,
-  parseOverlayAppearance,
-  parseOverlayDeclaration,
   DESKTOP_VISUAL_IPC,
   type VisualMirrorSnapshot,
   type PreferenceUpdateResult,
@@ -26,70 +19,9 @@ if (process.type === "service-worker") {
   installWindowCookiePreload({ ...cookiePreload, frame: window, isMainFrame: process.isMainFrame });
 }
 
-function notify(callback: () => void) {
-  try {
-    callback();
-  } catch (error) {
-    queueMicrotask(() => {
-      throw error;
-    });
-  }
-}
-
 function installDesktopBridge() {
   // Sandboxed: bundled as one CommonJS file, with only Electron required at runtime.
   const versionArg = process.argv.find((arg) => arg.startsWith("--desktop-app-version="));
-  const bootstrap = desktopBootstrapFromArguments(process.argv);
-  const listeners = new Map<(state: DesktopWindowState) => void, (() => void) | undefined>();
-  let token: string | undefined;
-  let generation = 0;
-  let current: DesktopWindowState | undefined;
-
-  const receive = (payload: unknown) => {
-    if (
-      typeof payload !== "object" ||
-      payload === null ||
-      !("token" in payload) ||
-      payload.token !== token ||
-      !("state" in payload)
-    )
-      return false;
-    const next = payload.state;
-    if (!isDesktopWindowState(next)) return false;
-    if (current && next.revision <= current.revision) return true;
-    const state = Object.freeze({ ...next });
-    current = state;
-    const registrations = [...listeners.keys()];
-    for (const listener of registrations) {
-      if (listeners.has(listener)) listener(state);
-    }
-    return true;
-  };
-  const onState = (_event: Electron.IpcRendererEvent, payload: unknown) => receive(payload);
-  const stop = () => {
-    ++generation;
-    if (token) ipcRenderer.send(DESKTOP_CHROME_IPC.unsubscribe, token);
-    token = undefined;
-    current = undefined;
-    ipcRenderer.off(DESKTOP_CHROME_IPC.state, onState);
-  };
-
-  // Overlay declarations are scoped to the committed document.
-  let visualDocument: Promise<string> | undefined;
-  async function invokeForDocument(channel: string, input: object): Promise<unknown> {
-    visualDocument ??= ipcRenderer
-      .invoke(DESKTOP_CHROME_IPC.visualDocument)
-      .then((issued: unknown) => {
-        if (typeof issued !== "string" || !issued) throw new Error("Missing visual document token");
-        return issued;
-      })
-      .catch((error: unknown) => {
-        visualDocument = undefined;
-        throw error;
-      });
-    return ipcRenderer.invoke(channel, { ...input, document: await visualDocument });
-  }
-
   let visualSeed: VisualMirrorSnapshot | null = null;
   try {
     visualSeed = readVisual();
@@ -109,45 +41,6 @@ function installDesktopBridge() {
     },
     platform: process.platform,
     version: versionArg ? versionArg.slice("--desktop-app-version=".length) : "",
-    bootstrap,
-    subscribeWindowState(listener, onUnavailable) {
-      if (typeof listener !== "function") return () => {};
-      // Each call owns its subscription, even when the same callback is registered twice.
-      const owned = (state: DesktopWindowState) => notify(() => listener(state));
-      listeners.set(owned, typeof onUnavailable === "function" ? onUnavailable : undefined);
-      if (!token) {
-        const activeGeneration = ++generation;
-        token = `${activeGeneration}-${Math.random().toString(36).slice(2)}`;
-        const fail = () => {
-          if (activeGeneration !== generation) return;
-          const callbacks = [...listeners.values()];
-          listeners.clear();
-          stop();
-          for (const callback of callbacks) {
-            if (callback) notify(callback);
-          }
-        };
-        // Listen before invoking: updates sent between registration and invoke resolution are retained.
-        ipcRenderer.on(DESKTOP_CHROME_IPC.state, onState);
-        void ipcRenderer.invoke(DESKTOP_CHROME_IPC.subscribe, token).then((payload: unknown) => {
-          if (activeGeneration === generation && !receive(payload)) fail();
-          return undefined;
-        }, fail);
-      } else if (current) {
-        owned(current);
-      }
-      let subscribed = true;
-      return () => {
-        if (!subscribed) return;
-        subscribed = false;
-        if (listeners.delete(owned) && listeners.size === 0) stop();
-      };
-    },
-    declareOverlayAppearance(input) {
-      const declaration = parseOverlayDeclaration(input);
-      if (!declaration) return Promise.resolve({ status: "rejected", reason: "invalid-appearance" });
-      return invokeAppearance(() => invokeForDocument(DESKTOP_CHROME_IPC.declaration, { declaration }));
-    },
     subscribePreferences(rendered, listener) {
       if (!rendered || typeof rendered !== "object" || Array.isArray(rendered) || typeof listener !== "function")
         return () => {};
@@ -181,12 +74,6 @@ function installDesktopBridge() {
     removePref: (key) => updatePref(key, null),
   };
   contextBridge.exposeInMainWorld("desktop", bridge);
-  window.addEventListener("unload", () => {
-    listeners.clear();
-    stop();
-  });
-
-  // The first frame remains independent of bootstrap and the optional state enhancement.
   requestAnimationFrame(() => {
     requestAnimationFrame(() => ipcRenderer.send("desktop:first-paint"));
   });
@@ -207,28 +94,6 @@ async function updatePref(key: unknown, value: unknown): Promise<PreferenceUpdat
         response.reason.length <= 128
       )
         return { status: "rejected", reason: response.reason };
-    }
-    return { status: "rejected", reason: "invalid-response" };
-  } catch {
-    return { status: "rejected", reason: "bridge-unavailable" };
-  }
-}
-
-async function invokeAppearance(request: () => Promise<unknown>): Promise<OverlayAppearanceResult> {
-  try {
-    const response = await request();
-    if (typeof response === "object" && response !== null && "status" in response) {
-      if (response.status === "applied" && "appearance" in response) {
-        const accepted = parseOverlayAppearance(response.appearance);
-        if (accepted) return { status: "applied", appearance: accepted };
-      }
-      if (
-        (response.status === "unsupported" || response.status === "rejected") &&
-        "reason" in response &&
-        typeof response.reason === "string" &&
-        response.reason.length <= 128
-      )
-        return { status: response.status, reason: response.reason };
     }
     return { status: "rejected", reason: "invalid-response" };
   } catch {

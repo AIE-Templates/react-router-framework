@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { cookieName, storageKey, visualRecordKernel } from "@repo/shared";
 
-import { expect, quit, targetProcesses, test, waitForApp, type Launched } from "./desktop.ts";
+import { expect, quit, targetProcesses, test, waitForApp, windowControlsInset, type Launched } from "./desktop.ts";
 import { firstVisualSeed, pushVisual, isSsrBuild } from "./visual-mirror.ts";
 
 interface NavigationProbe {
@@ -250,9 +250,7 @@ test("a crash with stale Web replicas restores the newer native record before hy
   await expectRestoredTheme(await launchApp(), raw, ssr);
 });
 
-test("a window overlay inherits app theme changes and releases to the latest defaults", async ({
-  desktop: { app, page },
-}) => {
+test("a peer window background and native overlay follow app theme changes", async ({ desktop: { app, page } }) => {
   await pushVisual(page, { colorScheme: "light" });
   const opened = app.waitForEvent("window");
   await page.evaluate(() => {
@@ -261,53 +259,32 @@ test("a window overlay inherits app theme changes and releases to the latest def
   const peer = await opened;
   await peer.waitForURL("app://app/__e2e/navigation/frame");
   const native = await app.browserWindow(peer);
-  const overridesSupported =
-    process.platform !== "darwin" && (await peer.evaluate(() => window.desktop!.bootstrap?.mode === "native-overlay"));
-  const overlayProbe = overridesSupported
-    ? await native.evaluateHandle((win) => {
-        const writes: Electron.TitleBarOverlayOptions[] = [];
-        const original = win.setTitleBarOverlay.bind(win);
-        win.setTitleBarOverlay = (value: Electron.TitleBarOverlayOptions) => {
-          writes.push({ ...value });
-          return original(value);
-        };
-        return {
-          writes,
-          restore: () => {
-            win.setTitleBarOverlay = original;
-          },
-        };
-      })
-    : undefined;
+  const overlayProbe =
+    process.platform !== "darwin"
+      ? await native.evaluateHandle((win) => {
+          const writes: Electron.TitleBarOverlayOptions[] = [];
+          const original = win.setTitleBarOverlay.bind(win);
+          win.setTitleBarOverlay = (value: Electron.TitleBarOverlayOptions) => {
+            writes.push({ ...value });
+            return original(value);
+          };
+          return {
+            writes,
+            restore: () => {
+              win.setTitleBarOverlay = original;
+            },
+          };
+        })
+      : undefined;
   try {
-    const declaration = await peer.evaluate(() =>
-      window.desktop!.declareOverlayAppearance({
-        owner: "layout-probe",
-        revision: 1,
-        appearance: { color: "#224466" },
-      }),
-    );
-    if (overridesSupported)
-      expect(declaration).toMatchObject({
-        status: "applied",
-        appearance: { color: "#224466", symbolColor: "#202124" },
-      });
-    else expect(declaration.status).toBe("unsupported");
-
     await pushVisual(page, { colorScheme: "dark" });
     await expect.poll(() => native.evaluate((win) => win.getBackgroundColor().toLowerCase())).toBe("#17191d");
     if (overlayProbe) {
       expect(await overlayProbe.evaluate((probe) => probe.writes.at(-1))).toMatchObject({
-        color: "#224466",
+        color: "#17191d",
         symbolColor: "#f3f4f6",
       });
     }
-    const release = await peer.evaluate(() =>
-      window.desktop!.declareOverlayAppearance({ owner: "layout-probe", revision: 2, appearance: null }),
-    );
-    if (overridesSupported)
-      expect(release).toMatchObject({ status: "applied", appearance: { color: "#17191d", symbolColor: "#f3f4f6" } });
-    else expect(release.status).toBe("unsupported");
   } finally {
     await overlayProbe?.evaluate((probe) => probe.restore());
     await overlayProbe?.dispose();
@@ -348,14 +325,16 @@ test("ten sibling popups stagger on the display and share one system theme liste
   expect(await listeners()).toBe(initial);
 });
 
-test("a fullscreen child receives its own SSR window state on reload", async ({ desktop: { app, page } }) => {
-  test.skip(!(await isSsrBuild(page)), "SPA documents are static and carry no per-window state");
+test("a fullscreen child and its opener retain independent native clearance after reload", async ({
+  desktop: { app, page },
+}) => {
   const opened = app.waitForEvent("window");
   await page.evaluate(() => {
     window.open("/?fullscreen", "_blank", "noopener");
   });
   const peer = await opened;
   await waitForApp(peer);
+  await expect.poll(() => peer.evaluate(windowControlsInset)).toBeGreaterThan(0);
   await app.evaluate(
     ({ BrowserWindow }) =>
       new Promise<void>((resolve) => {
@@ -364,9 +343,12 @@ test("a fullscreen child receives its own SSR window state on reload", async ({ 
         win.setFullScreen(true);
       }),
   );
-  const html = await (await peer.reload())!.text();
-  expect(html).toContain('data-fullscreen="true"');
-  expect(await (await page.reload())!.text()).toContain('data-fullscreen="false"');
+  await peer.reload();
+  await waitForApp(peer);
+  await expect.poll(() => peer.evaluate(windowControlsInset)).toBe(0);
+  await page.reload();
+  await waitForApp(page);
+  await expect.poll(() => page.evaluate(windowControlsInset)).toBeGreaterThan(0);
 });
 
 test("a replaced utility serves all windows without discarding live documents", async ({ desktop: { app, page } }) => {

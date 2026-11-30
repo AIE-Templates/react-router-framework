@@ -68,8 +68,6 @@ describe("Layout", () => {
 
     await waitFor(() => expect(html.dataset.shell).toBe("web"));
     expect(html.dataset.platform).toBeUndefined();
-    expect(html.dataset.titlebar).toBeUndefined();
-    expect(html.dataset.fullscreen).toBeUndefined();
   });
 
   it("marks the document as hydrated once the client code ran", async () => {

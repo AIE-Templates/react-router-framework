@@ -37,12 +37,9 @@ function renderPreferences(shell: Shell) {
     const bridge: DesktopBridge = {
       platform: shell.platform,
       version: "1",
-      bootstrap: { protocolVersion: 1, shell, mode: "system-decorated" },
       visualSeed: null,
       readVisual: () => ({ record: null, pending: false }),
       pushVisual: async () => "ok",
-      subscribeWindowState: () => () => {},
-      declareOverlayAppearance: async () => ({ status: "unsupported", reason: "system-decorated" }),
       setPref: write,
       removePref: async (key) => {
         delete stored[key];
@@ -61,10 +58,7 @@ function renderPreferences(shell: Shell) {
       request: incoming,
       context: createLoadContext(incoming, {
         shell,
-        desktop:
-          shell.kind === "desktop"
-            ? { titlebar: "native", chromeMode: "system-decorated", fullscreen: false, prefs: { ...stored } }
-            : undefined,
+        desktop: shell.kind === "desktop" ? { titlebar: "native", prefs: { ...stored } } : undefined,
       }),
     };
   }

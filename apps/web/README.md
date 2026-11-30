@@ -63,7 +63,7 @@ For separate static/client hosting, build with VITE_API_ORIGIN (Docker accepts `
 
 ## Host identity
 
-The entry supplies createWebApp({ shell }); requests cannot select identity. Trusted desktop request data is distinct from stable shell facts. Web strips X-Desktop-* before Router; desktop accepts injected state. WEB_SHELL* is development-only; builds retain the web seed. Components use useAppEnvironment; document attributes mirror it. SSR seeds hydration, then valid preload bootstrap supplies runtime identity; later root revalidation cannot overwrite it.
+The entry supplies createWebApp({ shell }); requests cannot select identity. Trusted desktop request data is distinct from stable shell facts. Web strips X-Desktop-* before Router; desktop accepts injected state. WEB_SHELL* is development-only; builds retain the web seed. Components use useAppEnvironment; document attributes mirror it. The root loader supplies shell identity on SSR and revalidation. A static SPA uses its build-time web shell even when Electron loads it.
 
 ## Layout
 

@@ -1,9 +1,9 @@
-// Electron host protocol. Core owns only WindowChromeBridge and the environment contract.
 import type { PreferenceUpdateResult, PreferenceValue } from "./preferences.ts";
 import { DESKTOP_PLATFORMS, type DesktopPlatform, type Shell, WEB_SHELL } from "./shell.ts";
-import { parseDesktopBootstrap, type DesktopBootstrap, type WindowChromeBridge } from "./window-chrome.ts";
 
-export interface DesktopBridge extends WindowChromeBridge {
+export interface DesktopBridge {
+  readonly platform: string;
+  readonly version: string;
   readonly visualSeed: VisualMirrorSnapshot | null;
   readVisual(this: void): VisualMirrorSnapshot;
   pushVisual(this: void, raw: string): Promise<"ok" | "failed" | "unavailable">;
@@ -22,27 +22,6 @@ export interface VisualMirrorSnapshot {
   fixedAppearance?: "light" | "dark";
 }
 export const DESKTOP_VISUAL_IPC = { read: "desktop:visual:read", push: "desktop:visual:push" } as const;
-
-export const DESKTOP_BOOTSTRAP_ARGUMENT = "--desktop-bootstrap=";
-export const DESKTOP_CHROME_IPC = {
-  subscribe: "desktop:chrome:subscribe",
-  unsubscribe: "desktop:chrome:unsubscribe",
-  state: "desktop:chrome:state",
-  declaration: "desktop:chrome:declaration",
-  visualDocument: "desktop:visual:document",
-} as const;
-
-export function desktopBootstrapFromArguments(args: readonly string[]): DesktopBootstrap | null {
-  const value = args
-    .find((arg) => arg.startsWith(DESKTOP_BOOTSTRAP_ARGUMENT))
-    ?.slice(DESKTOP_BOOTSTRAP_ARGUMENT.length);
-  if (!value || value.length > 2048) return null;
-  try {
-    return parseDesktopBootstrap(JSON.parse(value));
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The shell described by environment variables, for entries that are started by another process

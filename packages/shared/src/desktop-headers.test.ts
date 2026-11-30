@@ -7,8 +7,6 @@ describe("parseDesktopHeaders", () => {
   it("defaults without headers", () => {
     expect(parseDesktopHeaders(new Headers())).toEqual({
       titlebar: "native",
-      chromeMode: "system-decorated",
-      fullscreen: false,
       prefs: {},
     });
   });
@@ -16,15 +14,11 @@ describe("parseDesktopHeaders", () => {
   it("reads the headers", () => {
     const headers = new Headers({
       "X-Desktop-Titlebar": "custom",
-      "X-Desktop-Chrome-Mode": "native-overlay",
-      "X-Desktop-Fullscreen": "1",
       "X-Desktop-Prefs": JSON.stringify({ theme: "dark", sidebarWidth: 280, compact: true }),
     });
 
     expect(parseDesktopHeaders(headers)).toEqual({
       titlebar: "custom",
-      chromeMode: "native-overlay",
-      fullscreen: true,
       prefs: { theme: "dark", sidebarWidth: 280, compact: true },
     });
   });
@@ -43,13 +37,10 @@ describe("parseDesktopHeaders", () => {
   it("falls back to defaults for unknown values", () => {
     const headers = new Headers({
       [DESKTOP_HEADERS.titlebar]: "hidden",
-      [DESKTOP_HEADERS.fullscreen]: "true",
     });
 
     expect(parseDesktopHeaders(headers)).toEqual({
       titlebar: "native",
-      chromeMode: "system-decorated",
-      fullscreen: false,
       prefs: {},
     });
   });

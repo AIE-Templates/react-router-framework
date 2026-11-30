@@ -18,7 +18,6 @@ const desktop: Shell = { kind: "desktop", platform: "darwin", osVersion: "26.1" 
 
 const desktopHeaders = {
   "x-desktop-titlebar": "custom",
-  "X-Desktop-Fullscreen": "1",
   "x-desktop-prefs": JSON.stringify({ theme: "dark" }),
   "x-desktop-unknown": "yes",
 };
@@ -209,8 +208,6 @@ describe("shell", () => {
     expect(seen[0]?.shell).toEqual(desktop);
     expect(seen[0]?.desktop).toEqual({
       titlebar: "custom",
-      chromeMode: "system-decorated",
-      fullscreen: true,
       prefs: { theme: "dark" },
     });
     expect(seen[0]?.headers?.get("x-desktop-titlebar")).toBe("custom");
@@ -224,8 +221,6 @@ describe("shell", () => {
 
     expect(seen[0]?.desktop).toEqual({
       titlebar: "native",
-      chromeMode: "system-decorated",
-      fullscreen: false,
       prefs: {},
     });
   });
@@ -250,7 +245,7 @@ describe("createLoadContext", () => {
     expect(web.get(shellContext)).toEqual({ kind: "web" });
     expect(web.get(desktopContext)).toBeUndefined();
 
-    const facts = { titlebar: "custom", chromeMode: "system-decorated", fullscreen: false, prefs: {} } as const;
+    const facts = { titlebar: "custom", prefs: {} } as const;
     const context = createLoadContext(new Request("https://example.com/"), { shell: desktop, desktop: facts });
     expect(context.get(shellContext)).toBe(desktop);
     expect(context.get(desktopContext)).toBe(facts);
@@ -269,8 +264,6 @@ describe("createLoadContext", () => {
 
     const facts = {
       titlebar: "native",
-      chromeMode: "system-decorated",
-      fullscreen: false,
       prefs: { theme: "dark" },
     } as const;
     const context = createLoadContext(request, { shell: desktop, desktop: facts });

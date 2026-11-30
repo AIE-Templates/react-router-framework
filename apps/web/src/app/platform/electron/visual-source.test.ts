@@ -18,7 +18,7 @@ afterEach(() => {
   delete window.desktop;
 });
 
-it("ignores a URL appearance without a desktop bootstrap", () => {
+it("ignores a URL appearance without a desktop visual seed", () => {
   const previous = location.href;
   try {
     history.replaceState(null, "", "?windowAppearance=dark");

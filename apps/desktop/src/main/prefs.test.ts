@@ -206,8 +206,6 @@ describe("prefs store", () => {
     const store = createPrefsStore(dir, { log });
     const desktop = () => ({
       titlebar: "native" as const,
-      chromeMode: "system-decorated" as const,
-      fullscreen: false,
       prefs: store.current(),
     });
     const send = () =>

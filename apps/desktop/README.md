@@ -2,7 +2,7 @@
 
 Electron hosts the shared web application through `app://app`. Main maps requests to an internal HTTP origin and sends them through [`@electron-webhost/port-fetch`](https://www.npmjs.com/package/@electron-webhost/port-fetch) to a utility process running Hono. Production pages and API use no TCP listener. Preload is sandboxed CommonJS; main is CommonJS; utility is ESM. Static resources belong to the web host, not a second main-process server.
 
-The [host specification](../../docs/specs/electron-shell.spec.md), [layout specification](../../docs/specs/layout.spec.md) and [window chrome specification](../../docs/specs/window-chrome.spec.md) define the contracts and rationale.
+The [host specification](../../docs/specs/electron-shell.spec.md), [layout specification](../../docs/specs/layout.spec.md) and [native window policy](../../docs/specs/window-chrome.spec.md) define the contracts and rationale.
 
 ## Commands
 
@@ -32,7 +32,7 @@ Before distributing a derived application, replace its name, app ID, product nam
 
 ## Window chrome and recovery
 
-Native-overlay is the default on macOS, Windows and Linux. DESKTOP_CHROME_MODE=system-decorated selects a native title bar. Reserved custom-controls falls back to system decoration. Bootstrap supplies immutable host/mode facts; state subscription supplies revisioned focus/maximize/fullscreen facts; appearance updates accept bounded color/height values. Preload does not expose arbitrary IPC or window-control commands.
+Native-overlay is the default on macOS, Windows and Linux. DESKTOP_CHROME_MODE=system-decorated selects a native title bar. Reserved custom-controls falls back to system decoration. Main sets native control geometry before creating each window and synchronizes native colors with the visual mirror. Pages use WCO for control geometry and ordinary DOM markers for drag and interactive regions.
 
 Run `pnpm --filter desktop exec electron scripts/wco-probe.cjs` (optionally `--system-decorated`) for WCO safety probes. CSS geometry must remain safe before hydration, after errors and without external styles. Native drag/menu/resize behavior requires real platform checks.
 
@@ -121,7 +121,7 @@ Keep both package `name` and `productName` portable for that path helper: an ASC
 
 Runtime window, storage and transport code stays in `src/main`. Benchmark runners and routes live in `src/diagnostics/bench`; smoke runners, layout measurements and routes in `src/diagnostics/smoke`; E2E utility routes in `src/diagnostics/e2e`. `main.ts` and `utility.ts` reach them only through `~/diagnostics/entry.ts`, which release builds replace with `entry.empty.ts`; `main/run-modes.ts` only decides which run is on (benchmark, then smoke, then E2E; no benchmark against the dev server). Debug variables are read only in `src/debug-env.ts`, with names from `src/debug-env.names.ts`.
 
-`DESKTOP_SMOKE=1 pnpm --dir apps/desktop start:test` runs the application suite (bootstrap, transport, styles, window safety and reload/error recovery). It does not require the demo homepage. `DESKTOP_SMOKE=1 DESKTOP_SMOKE_LAYOUT=1 pnpm --dir apps/desktop start:test` additionally runs the template layout fixture matrix against `features/demo`. Template acceptance must explicitly enable this matrix; a requested matrix with missing controls fails rather than silently skipping. The result identifies `suite: application` or `suite: template-layout`. Business projects may delete demo and its route registration and keep the application suite. `test:e2e:host` runs host contracts against the real application root without requiring demo controls; `test:e2e:demo` selects the `@demo` suites in `demo-layout.spec.ts` and `demo-visual.spec.ts`. The full `test:e2e` command includes both and remains required for template acceptance. Derived projects can remove or replace the demo suites without removing host tests.
+`DESKTOP_SMOKE=1 pnpm --dir apps/desktop start:test` runs the application suite (hydration, preload, transport, styles, window safety and reload/error recovery). It does not require the demo homepage. `DESKTOP_SMOKE=1 DESKTOP_SMOKE_LAYOUT=1 pnpm --dir apps/desktop start:test` additionally runs the template layout fixture matrix against `features/demo`. Template acceptance must explicitly enable this matrix; a requested matrix with missing controls fails rather than silently skipping. The result identifies `suite: application` or `suite: template-layout`. Business projects may delete demo and its route registration and keep the application suite. `test:e2e:host` runs host contracts against the real application root without requiring demo controls; `test:e2e:demo` selects the `@demo` suites in `demo-layout.spec.ts` and `demo-visual.spec.ts`. The full `test:e2e` command includes both and remains required for template acceptance. Derived projects can remove or replace the demo suites without removing host tests.
 
 The layout fixture uses named `data-demo-shell` / `data-demo-header` controls and `data-area-panel-toggle` attributes, independent of control order and translated button labels.
 
