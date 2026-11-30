@@ -114,7 +114,7 @@ function installDesktopBridge() {
       if (typeof listener !== "function") return () => {};
       // Each call owns its subscription, even when the same callback is registered twice.
       const owned = (state: DesktopWindowState) => notify(() => listener(state));
-      listeners.set(owned, onUnavailable);
+      listeners.set(owned, typeof onUnavailable === "function" ? onUnavailable : undefined);
       if (!token) {
         const activeGeneration = ++generation;
         token = `${activeGeneration}-${Math.random().toString(36).slice(2)}`;
