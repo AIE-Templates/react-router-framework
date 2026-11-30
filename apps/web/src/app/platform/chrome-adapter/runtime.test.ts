@@ -362,3 +362,106 @@ it.each(["available", "state", "throw after state"] as const)(
     expect(next.release).toHaveBeenCalledOnce();
   },
 );
+
+it("gives each registration its own lifetime and defers registrations made during notification", () => {
+  const adapter = createChromeAdapter();
+  const listener = vi.fn<() => void>();
+  const off = adapter.subscribe(listener);
+  const offOther = adapter.subscribe(listener);
+  off();
+  let calls = 0;
+  let stop = adapter.subscribe(function again() {
+    calls++;
+    stop();
+    if (calls < 4) stop = adapter.subscribe(again);
+  });
+  adapter.connect(undefined);
+  expect(listener).toHaveBeenCalledOnce();
+  expect(calls).toBe(1);
+  offOther();
+  adapter.connect(undefined);
+  expect(calls).toBe(2);
+  expect(listener).toHaveBeenCalledOnce();
+  stop();
+});
+
+it("reports a failed state handshake, clears the seed and ignores stale failure notifications", () => {
+  const adapter = createChromeAdapter({ fullscreen: true });
+  const first = bridge();
+  adapter.connect(first.value);
+  const failed = vi.mocked(first.value.subscribeWindowState).mock.calls[0][1];
+  expect(failed).toBeTypeOf("function");
+  failed!();
+  expect(first.release).toHaveBeenCalledOnce();
+  expect(adapter.getSnapshot().chrome).toMatchObject({
+    enhancement: "unavailable",
+    diagnostic: "bridge-failed",
+    fullscreen: undefined,
+  });
+  const next = bridge();
+  adapter.connect(next.value);
+  next.emit(1, false);
+  failed!();
+  expect(adapter.getSnapshot().chrome).toMatchObject({ enhancement: "available", fullscreen: false });
+});
+
+it.each(["same connection", "new module"] as const)("recovers a failed release on takeover in the %s", async (kind) => {
+  const original = createChromeAdapter();
+  const host = bridge();
+  let revision = 0;
+  let held: string | undefined;
+  let fail = false;
+  host.value.declareOverlayAppearance = async (request) => {
+    if (request.revision <= revision) return { status: "rejected", reason: "stale-declaration" };
+    revision = request.revision;
+    if (request.appearance && held && held !== request.owner)
+      return { status: "rejected", reason: "appearance-owner-conflict" };
+    if (!request.appearance && fail) throw new Error("release unavailable");
+    if (request.appearance) held = request.owner;
+    else if (held === request.owner) held = undefined;
+    return { status: "applied", appearance: request.appearance ?? {} };
+  };
+  const stop = original.connect(host.value);
+  await original.declareOverlayAppearance("first", { height: 48 });
+  expect(await original.declareOverlayAppearance("other", { height: 50 })).toMatchObject({
+    reason: "appearance-owner-conflict",
+  });
+  fail = true;
+  expect(await original.declareOverlayAppearance("first", null)).toMatchObject({ status: "rejected" });
+  let next = original;
+  if (kind === "new module") {
+    stop();
+    vi.resetModules();
+    next = (await import("./runtime")).createChromeAdapter();
+    next.connect(host.value);
+  }
+  fail = false;
+  expect(await next.declareOverlayAppearance("next", { height: 40 })).toMatchObject({ status: "applied" });
+  expect(held).toBe("next");
+});
+
+it("does not replay a superseded appearance when a handoff retry completes late", async () => {
+  const adapter = createChromeAdapter();
+  const host = bridge();
+  const write = vi.mocked(host.value.declareOverlayAppearance);
+  adapter.connect(host.value);
+  await adapter.declareOverlayAppearance("first", { height: 48 });
+  write.mockRejectedValueOnce(new Error("release failed"));
+  await adapter.declareOverlayAppearance("first", null);
+  let finish!: (result: OverlayAppearanceResult) => void;
+  const retry = new Promise<void>((started) => {
+    write.mockResolvedValueOnce({ status: "rejected", reason: "appearance-owner-conflict" }).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+          started();
+        }),
+    );
+  });
+  const takeover = adapter.declareOverlayAppearance("next", { height: 40 });
+  await retry;
+  await adapter.declareOverlayAppearance("next", { height: 50 });
+  finish({ status: "applied", appearance: {} });
+  await takeover;
+  expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ owner: "next", appearance: { height: 50 } }));
+});
