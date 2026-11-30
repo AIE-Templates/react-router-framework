@@ -96,6 +96,39 @@ describe("sandbox preload chrome bridge", () => {
     stop();
   });
 
+  it.each(["null", "rejection"])("retires a failed %s handshake and allows a fresh subscription", async (failure) => {
+    const first = deferred();
+    if (failure === "null") wire.invoke.mockReturnValueOnce(first.promise);
+    else
+      wire.invoke.mockImplementationOnce(async () => {
+        await first.promise;
+        throw new Error("unavailable");
+      });
+    const bridge = await load();
+    const notify = vi.fn<(value: DesktopWindowState) => void>();
+    let recovered!: () => void;
+    const replacement = deferred();
+    wire.invoke.mockReturnValueOnce(replacement.promise);
+    let failed!: () => void;
+    const failureSeen = new Promise<void>((resolve) => {
+      failed = resolve;
+    });
+    const stopFirst = bridge.subscribeWindowState(notify, () => {
+      recovered = bridge.subscribeWindowState(notify);
+      failed();
+    });
+    first.resolve(null);
+    await failureSeen;
+    stopFirst();
+    expect(wire.off).toHaveBeenCalledOnce();
+    const token = wire.invoke.mock.calls[1][1];
+    replacement.resolve({ token, state: state(0) });
+    await replacement.promise;
+    expect(notify).toHaveBeenCalledExactlyOnceWith(state(0));
+    recovered();
+    expect(wire.off).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects unsafe appearance before IPC and exposes structured native results", async () => {
     const bridge = await load();
     expect(await bridge.declareOverlayAppearance({ owner: "shell", revision: 1, appearance: { height: 500 } })).toEqual(
