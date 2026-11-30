@@ -1,6 +1,7 @@
 import { PassThrough } from "node:stream";
 
 import { createReadableStreamFromReadable } from "@react-router/node";
+import { environmentFromUserAgent } from "@repo/shared";
 import { isbot } from "isbot";
 import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
@@ -9,6 +10,7 @@ import { isRouteErrorResponse, ServerRouter } from "react-router";
 
 import { cspNonceContext } from "~/lib/csp";
 import { loggerContext } from "~/lib/logger";
+import { DocumentEnvironmentContext } from "~/providers/document-environment";
 import { DocumentNonceContext } from "~/providers/document-nonce";
 
 // React Router's default Node entry (@react-router/dev/dist/config/defaults/entry.server.node.tsx),
@@ -58,17 +60,17 @@ export default function handleRequest(
   // the client renders the same `nonce` prop and hydration matches.
   const nonce = loadContext.get(cspNonceContext);
 
-  return new Promise((resolve, reject) => {
+  return new Promise<Response>((resolve, reject) => {
     let shellRendered = false;
     // Errors before the response starts, e.g. rejected deferred data when bots and SPA mode wait for
     // everything (onAllReady). Logged once the response starts; a failed shell is logged by
     // handleError instead.
     const earlyErrors: unknown[] = [];
-    let userAgent = request.headers.get("user-agent");
+    const userAgent = request.headers.get("user-agent");
 
     // Ensure requests from bots and SPA Mode renders wait for all content to load before responding
     // https://react.dev/reference/react-dom/server/renderToPipeableStream#waiting-for-all-content-to-load-for-crawlers-and-static-generation
-    let readyOption: keyof RenderToPipeableStreamOptions =
+    const readyOption: keyof RenderToPipeableStreamOptions =
       (userAgent && isbot(userAgent)) || routerContext.isSpaMode ? "onAllReady" : "onShellReady";
 
     // Abort the rendering stream after the `streamTimeout` so it has time to
@@ -77,7 +79,9 @@ export default function handleRequest(
 
     const { pipe, abort } = renderToPipeableStream(
       <DocumentNonceContext.Provider value={nonce}>
-        <ServerRouter context={routerContext} url={request.url} nonce={nonce} />
+        <DocumentEnvironmentContext.Provider value={environmentFromUserAgent(userAgent)}>
+          <ServerRouter context={routerContext} url={request.url} nonce={nonce} />
+        </DocumentEnvironmentContext.Provider>
       </DocumentNonceContext.Provider>,
       {
         nonce,
@@ -104,6 +108,7 @@ export default function handleRequest(
           );
         },
         onShellError(error: unknown) {
+          clearTimeout(timeoutId);
           reject(error);
         },
         onError(error: unknown) {

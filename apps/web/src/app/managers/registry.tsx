@@ -1,15 +1,15 @@
-import type { Shell } from "@repo/shared";
+import type { AppEnvironment } from "@repo/shared";
 import type { PropsWithChildren } from "react";
 
 import type { ManagersInitialState } from "./initial-state";
 import { VisualManagerRegistry } from "./visual/registry";
 export function ManagersRegistry({
   initialState,
-  initialShell,
+  initialEnvironment,
   children,
-}: PropsWithChildren<{ initialState?: ManagersInitialState; initialShell?: Shell["kind"] }>) {
+}: PropsWithChildren<{ initialState?: ManagersInitialState; initialEnvironment?: AppEnvironment["kind"] }>) {
   return (
-    <VisualManagerRegistry initialShell={initialShell} initialState={initialState?.visual}>
+    <VisualManagerRegistry initialEnvironment={initialEnvironment} initialState={initialState?.visual}>
       {children}
     </VisualManagerRegistry>
   );

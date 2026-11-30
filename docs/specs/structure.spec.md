@@ -10,7 +10,7 @@ The dependency direction is recommended, not lint-enforced. App imports use `~/`
 
 ## Infrastructure owners
 
-`managers/environment` exposes the shell passed by AppRoot from root loader data. `platform/chrome-adapter/dom-props.ts` supplies drag and interactive markers. Host-independent contracts remain in Core; protocols and native synchronization belong to platform-specific layers. `managers/visual` owns visual state, lifecycle and adapters. `components/appearance-settings.tsx` is shared appearance UI, not a manager implementation.
+`managers/environment` exposes the AppEnvironment union. The server entry supplies a request-scoped DocumentEnvironmentContext around ServerRouter. AppRoot consumes that context on the server and parses the browser UA on the client. `platform/chrome-adapter/dom-props.ts` supplies drag and interactive markers. Host-independent contracts remain in Core; protocols and native synchronization belong to platform-specific layers. `managers/visual` owns visual state, lifecycle and adapters. `components/appearance-settings.tsx` is shared appearance UI, not a manager implementation.
 
 `providers` contains application composition points. Production root/entry.server code consumes them; `testing/render.tsx` composes AppRoot and AppUiProvider for ordinary UI tests. Its optional `appRoot` settings seed the real AppRoot. Router context remains explicit. Provider lifecycle/initial-state/unmount tests may mount providers directly; the helper is not mandatory for those tests. Only tests import testing utilities.
 

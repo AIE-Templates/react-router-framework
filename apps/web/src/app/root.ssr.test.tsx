@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm";
 
-import { visualRecordKernel, type VisualRecord } from "@repo/shared";
+import { desktopUserAgentToken, WEB_ENVIRONMENT, visualRecordKernel, type VisualRecord } from "@repo/shared";
 import { act } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -9,10 +9,12 @@ import { expect, it, vi } from "vitest";
 
 import { visualCookie } from "~/config/visual-cookie";
 import { cspNonceContext } from "~/lib/csp";
+import { useAppEnvironment } from "~/managers/environment/hooks";
 import { visualBootstrapConfig } from "~/managers/visual/bootstrap";
 import { readVisualCookie, writeVisualCookie } from "~/managers/visual/cookie";
-import { useVisualState } from "~/managers/visual/hooks";
+import { useVisualState, useVisualStatus } from "~/managers/visual/hooks";
 import { createVisualManager } from "~/managers/visual/manager";
+import { DocumentEnvironmentContext } from "~/providers/document-environment";
 
 import { Layout, loader } from "./root";
 
@@ -53,8 +55,9 @@ function tree(data: ReturnType<typeof loader>) {
 async function withDocument(
   app: ReturnType<typeof tree>,
   check: (prepaint: () => void, hydrate: () => Promise<void>) => Promise<void>,
+  serverApp = app,
 ) {
-  const html = new DOMParser().parseFromString(renderToString(app), "text/html");
+  const html = new DOMParser().parseFromString(renderToString(serverApp), "text/html");
   const original = document.documentElement.cloneNode(true);
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   let root: ReturnType<typeof hydrateRoot> | undefined;
@@ -167,3 +170,54 @@ it.each(["E4 stale cookie", "E5 request in flight"])(
     });
   },
 );
+
+function EnvironmentPage() {
+  const environment = useAppEnvironment();
+  return (
+    <main>
+      {environment.kind} {useVisualStatus().storage.native}
+    </main>
+  );
+}
+
+it.each([true, false])("hydrates the desktop environment without root data (APP_SSR=%s)", async (ssr) => {
+  const desktop = { kind: "desktop", platform: "linux", osVersion: "6.12" } as const;
+  const Routes = createRoutesStub([
+    {
+      id: "root",
+      path: "/",
+      Component: () => (
+        <Layout>
+          <EnvironmentPage />
+        </Layout>
+      ),
+    },
+  ]);
+  const client = <Routes initialEntries={["/"]} />;
+  const server = (
+    <DocumentEnvironmentContext.Provider value={ssr ? desktop : WEB_ENVIRONMENT}>
+      {client}
+    </DocumentEnvironmentContext.Provider>
+  );
+  const ua = vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(desktopUserAgentToken(desktop));
+  vi.stubGlobal("APP_SSR", ssr);
+  try {
+    await withDocument(
+      client,
+      async (_, hydrate) => {
+        const html = document.documentElement;
+        expect(html.dataset.environment).toBe(ssr ? "desktop" : "web");
+        expect(html.dataset.platform).toBe(ssr ? "linux" : undefined);
+        expect(document.querySelector("main")?.textContent).toBe(ssr ? "desktop absent" : "web absent");
+        await hydrate();
+        expect(html.dataset.environment).toBe("desktop");
+        expect(html.dataset.platform).toBe("linux");
+        expect(document.querySelector("main")?.textContent).toBe("desktop unavailable");
+      },
+      server,
+    );
+  } finally {
+    ua.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

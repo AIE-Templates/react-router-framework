@@ -1,4 +1,3 @@
-import { WEB_SHELL } from "@repo/shared";
 import { useContext, useEffect, useState } from "react";
 import {
   isRouteErrorResponse,
@@ -26,7 +25,7 @@ import { DocumentNonceContext } from "./providers/document-nonce";
 
 import "./styles/index.css";
 
-// No external stylesheets or fonts: pages may load offline (a desktop shell, an intranet), and an
+// No external stylesheets or fonts: pages may load offline (a desktop application, an intranet), and an
 // unreachable host would hold up the document. Self-host fonts if needed.
 export const links: Route.LinksFunction = () => [];
 
@@ -37,7 +36,6 @@ export const links: Route.LinksFunction = () => [];
  */
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
-    shell: WEB_SHELL,
     nonce: context.get(cspNonceContext),
     managersInitialState: { visual: readVisualRequestSeed(request) },
   };
@@ -48,14 +46,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   const nonce = useCspNonce(data?.nonce);
   return (
-    <AppRoot shell={data?.shell} managersInitialState={data?.managersInitialState}>
+    <AppRoot managersInitialState={data?.managersInitialState}>
       <Document nonce={nonce}>{children}</Document>
     </AppRoot>
   );
 }
 
 function Document({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
-  const { shell } = useAppEnvironment();
+  const environment = useAppEnvironment();
   const visual = useVisualManager().getServerSnapshot();
   useEffect(() => {
     // Evidence that the client bundle ran and hydration finished, for tests and smoke checks.
@@ -66,8 +64,8 @@ function Document({ children, nonce }: { children: React.ReactNode; nonce?: stri
       lang="en"
       suppressHydrationWarning
       {...visualServerAttributes(visual)}
-      data-shell={shell.kind}
-      data-platform={shell.kind === "desktop" ? shell.platform : undefined}
+      data-environment={environment.kind}
+      data-platform={environment.kind === "desktop" ? environment.platform : undefined}
     >
       <head>
         <meta charSet="utf-8" />
