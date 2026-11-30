@@ -77,7 +77,16 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
       shell.kind === "desktop" &&
       supportsOverlayAppearance(shell.platform, chrome.mode);
     snapshot = { shell, chrome };
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        // Finish notifying the store and report observer errors outside the bridge call.
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
   }
   function disconnect(silent = false) {
     const current = ++generation;
