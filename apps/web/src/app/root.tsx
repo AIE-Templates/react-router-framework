@@ -10,8 +10,7 @@ import {
 } from "react-router";
 
 import { useAppEnvironment } from "~/managers/environment/hooks";
-import { DesktopPreferenceSync } from "~/platform/electron/preferences";
-import { desktopContext, shellContext } from "~/platform/electron/shell";
+import { shellContext } from "~/platform/electron/shell";
 
 import type { Route } from "./+types/root";
 import { CHROME_SAFETY_CSS } from "./layouts/app-shell/chrome-safety";
@@ -40,7 +39,6 @@ export const links: Route.LinksFunction = () => [];
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
     shell: context.get(shellContext),
-    desktop: context.get(desktopContext),
     nonce: context.get(cspNonceContext),
     managersInitialState: { visual: readVisualRequestSeed(request) },
   };
@@ -52,10 +50,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const nonce = useCspNonce(data?.nonce);
   return (
     <AppRoot shell={data?.shell} managersInitialState={data?.managersInitialState}>
-      <Document nonce={nonce}>
-        {data?.desktop && <DesktopPreferenceSync prefs={data.desktop.prefs} />}
-        {children}
-      </Document>
+      <Document nonce={nonce}>{children}</Document>
     </AppRoot>
   );
 }

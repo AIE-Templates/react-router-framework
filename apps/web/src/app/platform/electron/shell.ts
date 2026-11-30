@@ -1,7 +1,7 @@
-import type { DesktopRequest, Shell } from "@repo/shared";
+import type { Shell } from "@repo/shared";
 import { createContext } from "react-router";
 
-export type { DesktopRequest, Shell };
+export type { Shell };
 
 /**
  * Where the app runs, read with `context.get(shellContext)` in loaders and actions: `{ kind: "web" }`
@@ -10,10 +10,3 @@ export type { DesktopRequest, Shell };
  * from AppRoot; root loader data supplies the shell throughout the document lifetime.
  */
 export const shellContext = createContext<Shell>({ kind: "web" });
-
-/**
- * The desktop shell's per-request facts (title bar hint and preferences), parsed from its
- * `x-desktop-*` headers, read with `context.get(desktopContext)`. `undefined` outside the desktop
- * shell, whose host removes those headers instead of trusting them.
- */
-export const desktopContext = createContext<DesktopRequest | undefined>(undefined);

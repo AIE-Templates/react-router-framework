@@ -13,7 +13,6 @@ import { visualBootstrapConfig } from "~/managers/visual/bootstrap";
 import { readVisualCookie, writeVisualCookie } from "~/managers/visual/cookie";
 import { useVisualState } from "~/managers/visual/hooks";
 import { createVisualManager } from "~/managers/visual/manager";
-import { desktopContext } from "~/platform/electron/shell";
 
 import { Layout, loader } from "./root";
 
@@ -40,7 +39,6 @@ function rootData(header = "") {
   const url = new URL("https://example.test/");
   const context = new RouterContextProvider();
   context.set(cspNonceContext, undefined);
-  context.set(desktopContext, undefined);
   return loader({
     request: new Request(url, { headers: { Cookie: header } }),
     url,

@@ -4,6 +4,6 @@ Browser-safe shared types, constants and validation. No Node imports or runtime 
 
 `Shell` describes the host identity supplied by the entry. `WEB_SHELL` is the default for the web app. Native title-bar configuration belongs to the host.
 
-The desktop bridge exposes platform and version, visual mirror reads and writes, and display preference operations.
+The desktop bridge exposes platform, version, the initial visual seed, and visual mirror reads and writes.
 
-This platform includes desktop-protocol/desktop-request contracts, header constants and preference rules. Main/preload both validate inputs; main remains authoritative. Keep server-only implementation and Electron runtime objects out of this package. Preferences allow bounded strings, finite numbers and booleans; keys and both ASCII-header/cookie byte budgets are validated consistently. They are display settings, not credentials or authorization.
+Keep server-only implementation and Electron runtime objects out of this package.

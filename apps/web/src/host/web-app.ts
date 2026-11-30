@@ -20,8 +20,7 @@ export interface WebAppOptions {
   ssr?: boolean;
   /**
    * Where the app runs: `{ kind: "web" }` (the default) or the desktop shell, whose entry passes its
-   * platform once at startup. Only the desktop shell trusts `x-desktop-*` request headers; see
-   * `createHostApp()`. `server.ts` and other web hosts leave it out.
+   * platform once at startup. `server.ts` and other web hosts leave it out.
    */
   shell?: Shell;
   /** The Content-Security-Policy, for rendered documents and the SPA shell alike; see `createHostApp()`. */

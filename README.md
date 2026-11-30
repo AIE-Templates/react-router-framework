@@ -72,6 +72,6 @@ See [apps/desktop/README.md](apps/desktop/README.md) for manual release launch i
 
 ## Derived application identity
 
-Before distributing an independent application, set `APP_ID` in `packages/shared/src/app-identity.ts` (storage and preference keys derive from it) and replace the placeholder desktop `appId`, `productName`, package name, app protocol, icons and installer metadata. Remove `apps/web/src/app/features/demo` and its route registrations in `apps/web/src/app/routes.ts` when replacing the template home page.
+Before distributing an independent application, set `APP_ID` in `packages/shared/src/app-identity.ts` (storage keys and cookie names derive from it) and replace the placeholder desktop `appId`, `productName`, package name, app protocol, icons and installer metadata. Remove `apps/web/src/app/features/demo` and its route registrations in `apps/web/src/app/routes.ts` when replacing the template home page.
 
 Configure signing, notarization, update channels and platform installation separately. The test package (`out/test`) is never distributed; installers come only from the release profile. See [apps/desktop/README.md](apps/desktop/README.md).

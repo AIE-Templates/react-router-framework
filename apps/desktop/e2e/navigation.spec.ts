@@ -14,6 +14,12 @@ declare global {
   var e2eNavigationProbe: NavigationProbe | undefined;
 }
 
+async function expectVisualBridge(page: Page) {
+  const snapshot = await page.evaluate(() => window.desktop!.readVisual());
+  expect(snapshot).toHaveProperty("record");
+  expect(snapshot.pending).toEqual(expect.any(Boolean));
+}
+
 test("fetch and main-frame navigation follow a same-origin 302", async ({ desktop: { page } }) => {
   const redirect = "app://app/__e2e/navigation/local-redirect";
   const target = "app://app/__e2e/navigation/frame";
@@ -95,9 +101,7 @@ test("internal popup shares the application session and survives its opener", as
   const child = await popup;
   await expect(child).toHaveURL("app://app/?child=1");
   for (const current of [child, page]) {
-    expect(await current.evaluate(() => window.desktop!.setPref("windowProbe", "active"))).toEqual({
-      status: "applied",
-    });
+    await expectVisualBridge(current);
   }
   expect(
     await app.evaluate(
@@ -129,7 +133,7 @@ test("an ordinary target=_blank link opens its route in a separate window", asyn
   await expect(child).toHaveURL("app://app/?from=link#section");
   await child.close();
   await expect(page).toHaveURL("app://app/");
-  expect(await page.evaluate(() => window.desktop!.setPref("afterClose", "ok"))).toEqual({ status: "applied" });
+  await expectVisualBridge(page);
 });
 
 test("a child starts with the committed theme despite stale storage and honors explicit geometry", async ({
@@ -408,7 +412,7 @@ test("a window can cancel quit, keep using the server and then quit normally", a
   );
   expect(await peer.evaluate(() => Reflect.get(window, "recoveryDraft"))).toBe("unsaved");
   expect(await peer.evaluate(async () => (await fetch("/api/health")).status)).toBe(200);
-  expect(await peer.evaluate(() => window.desktop!.setPref("quitDraft", "saved"))).toEqual({ status: "applied" });
+  await expectVisualBridge(peer);
   await quit(desktop);
 });
 

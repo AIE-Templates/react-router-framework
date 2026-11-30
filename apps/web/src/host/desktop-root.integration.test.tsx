@@ -1,15 +1,8 @@
 // @vitest-environment jsdom
-import {
-  visualRecordKernel,
-  type VisualRecord,
-  type DesktopBridge,
-  type DesktopRequest,
-  type Shell,
-} from "@repo/shared";
-import { act, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { visualRecordKernel, type VisualRecord, type Shell } from "@repo/shared";
+import { render, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { createRoutesStub, RouterContextProvider, useLoaderData } from "react-router";
+import { createRoutesStub, RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { visualCookie } from "~/config/visual-cookie";
@@ -19,11 +12,6 @@ import { createLoadContext } from "./app";
 import { createTestContext } from "./testing";
 
 const desktop: Shell = { kind: "desktop", platform: "darwin", osVersion: "26.1" };
-const facts: DesktopRequest = {
-  titlebar: "custom",
-  prefs: { theme: "light" },
-};
-
 function loaderArgs(
   context: RouterContextProvider,
   request = new Request("http://localhost/"),
@@ -39,37 +27,31 @@ afterEach(() => {
 });
 
 describe("root loader", () => {
-  it("reports the web shell, without desktop facts", () => {
+  it("reports the web shell", () => {
     expect(loader(loaderArgs(createTestContext()))).toEqual({
       shell: { kind: "web" },
-      desktop: undefined,
       nonce: undefined,
       managersInitialState: { visual: undefined },
     });
   });
 
-  it("seeds desktop SSR appearance from the request cookie along with host identity and preferences", () => {
+  it("seeds desktop SSR appearance from the request cookie along with host identity", () => {
     const visual: VisualRecord = { version: 1, stamp: { t: 1, id: "a" }, preferences: { colorScheme: "light" } };
     const request = new Request("http://localhost/", {
       headers: { Cookie: visualCookie.name + "=" + encodeURIComponent(visualRecordKernel.encode(visual)) },
     });
-    const context = createLoadContext(request, { shell: desktop, desktop: facts });
+    const context = createLoadContext(request, { shell: desktop });
 
     expect(loader(loaderArgs(context, request))).toEqual({
       shell: desktop,
-      desktop: facts,
       nonce: undefined,
       managersInitialState: { visual },
     });
   });
 });
 
-type RootLoader = (
-  args: Parameters<typeof loader>[0],
-) => ReturnType<typeof loader> | Promise<ReturnType<typeof loader>>;
-
 // React renders <html> as the document's own element, so the attributes land on documentElement.
-function renderLayout(context: RouterContextProvider, load: RootLoader = loader, children: ReactNode = "page") {
+function renderLayout(context: RouterContextProvider) {
   // <html> inside the test container is invalid nesting, which React reports.
   vi.spyOn(console, "error").mockImplementation(() => {});
   // ScrollRestoration scrolls, which jsdom does not implement.
@@ -79,8 +61,8 @@ function renderLayout(context: RouterContextProvider, load: RootLoader = loader,
       {
         id: "root",
         path: "/",
-        loader: load,
-        Component: () => <Layout>{children}</Layout>,
+        loader,
+        Component: () => <Layout>page</Layout>,
         HydrateFallback: () => null,
       },
     ],
@@ -89,13 +71,9 @@ function renderLayout(context: RouterContextProvider, load: RootLoader = loader,
   render(<Stub initialEntries={["/"]} />);
   return document.documentElement;
 }
-function PeerPreference() {
-  return <output>{useLoaderData<typeof loader>().desktop?.prefs.burst ?? "unset"}</output>;
-}
-
 describe("Layout", () => {
   it("renders the desktop shell and platform on the server", () => {
-    const context = createLoadContext(new Request("http://localhost/"), { shell: desktop, desktop: facts });
+    const context = createLoadContext(new Request("http://localhost/"), { shell: desktop });
     const data = loader(loaderArgs(context));
     const Stub = createRoutesStub([{ id: "root", path: "/", Component: () => <Layout>page</Layout> }], context);
     const html = renderToString(<Stub initialEntries={["/"]} hydrationData={{ loaderData: { root: data } }} />);
@@ -105,70 +83,9 @@ describe("Layout", () => {
   });
 
   it("keeps host identity after hydration without preload", async () => {
-    const html = renderLayout(createLoadContext(new Request("http://localhost/"), { shell: desktop, desktop: facts }));
+    const html = renderLayout(createLoadContext(new Request("http://localhost/"), { shell: desktop }));
     await waitFor(() => expect(html.dataset.hydrated).toBe("true"));
     expect(html.dataset.shell).toBe("desktop");
     expect(html.dataset.platform).toBe("darwin");
-  });
-
-  it("commits peer preference batches in order without reconnecting the visual bridge", async () => {
-    const subscribe = vi.fn<NonNullable<DesktopBridge["subscribePreferences"]>>(() => () => {});
-    const readVisual = vi.fn<DesktopBridge["readVisual"]>(() => ({ record: null, pending: false }));
-    const pushVisual = vi.fn<DesktopBridge["pushVisual"]>(async () => "ok");
-    const bridge: DesktopBridge = {
-      platform: "darwin",
-      version: "1",
-      visualSeed: null,
-      readVisual,
-      pushVisual,
-      setPref: async () => ({ status: "applied" }),
-      removePref: async () => ({ status: "applied" }),
-      subscribePreferences: subscribe,
-    };
-    window.desktop = bridge;
-    let prefs: DesktopRequest["prefs"] = {};
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const load = vi.fn<RootLoader>(async (args) => {
-      const context = createLoadContext(args.request, { shell: desktop, desktop: { ...facts, prefs } });
-      const result = loader({ ...args, context });
-      if (prefs.burst === "first") await gate;
-      return result;
-    });
-    await act(async () => {
-      renderLayout(createTestContext(), load, <PeerPreference />);
-    });
-    expect(screen.getByRole("status")).toHaveTextContent("unset");
-    expect(readVisual).toHaveBeenCalledOnce();
-    const notify = subscribe.mock.calls[0][1];
-    const readCookie = vi.spyOn(document, "cookie", "get");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      prefs = { burst: "first" };
-      notify();
-      await act(() => vi.runOnlyPendingTimersAsync());
-      expect(load).toHaveBeenCalledTimes(2);
-      for (const burst of ["intermediate", "final"]) {
-        prefs = { burst };
-        notify();
-      }
-      await act(() => vi.runOnlyPendingTimersAsync());
-      expect(load).toHaveBeenCalledTimes(2);
-      expect(load.mock.calls[1][0].request.signal.aborted).toBe(false);
-      await act(async () => release());
-      expect(screen.getByRole("status")).toHaveTextContent("first");
-      await act(() => vi.runOnlyPendingTimersAsync());
-      expect(screen.getByRole("status")).toHaveTextContent("final");
-      expect(load).toHaveBeenCalledTimes(3);
-      expect(subscribe).toHaveBeenCalledOnce();
-      expect(readVisual).toHaveBeenCalledOnce();
-      expect(pushVisual).not.toHaveBeenCalled();
-      expect(readCookie).not.toHaveBeenCalled();
-    } finally {
-      release();
-      vi.useRealTimers();
-    }
   });
 });

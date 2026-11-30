@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { type CookieJar, CookieStoreLookupError, stripCookieMarkers } from "@electron-webhost/cookies/main";
 import { type PortFetch, PortClosedError } from "@electron-webhost/port-fetch";
-import type { DesktopRequest } from "@repo/shared";
 import type { WebRequestFilter } from "electron";
 
 import { APP_ORIGIN, APP_SCHEME } from "./app-url.ts";
@@ -37,8 +36,6 @@ export interface AppProtocolOptions {
   upstream: PortFetch;
   /** The server's origin, as the mapped URLs name it. */
   internalOrigin: string;
-  /** The host's title bar hint and current preferences, injected per request. */
-  desktop: () => DesktopRequest;
   /** The server's cookies, which Chromium does not keep for `app://` (HOST-09). */
   cookies: Pick<CookieJar, "cookieHeader" | "storeResponseCookies">;
   log: Logger;
@@ -54,15 +51,15 @@ export interface AppProtocolOptions {
  */
 export function registerAppProtocol(
   session: ProtocolSession,
-  { upstream, internalOrigin, desktop, cookies, log, profile }: AppProtocolOptions,
+  { upstream, internalOrigin, cookies, log, profile }: AppProtocolOptions,
 ): void {
   // How many hashed assets the first page pulls through the port (7 today). Serving them from the
   // main process instead was measured in step 6 and made no difference to first paint.
   let assetRequests = 0;
   // Electron gives webRequest a network ID but protocol.handle only a Request. Stamp the ID on
-  // the app hop before dispatch. The session prefix distinguishes our stamp from page headers;
-  // shapeRequestHeaders strips it upstream. Electron allows one listener per webRequest event.
-  const header = "x-desktop-protocol-request";
+  // the app hop before dispatch. The session prefix distinguishes our stamp from page headers.
+  // Remove the stamp before forwarding upstream. Electron allows one listener per webRequest event.
+  const header = "x-app-protocol-request";
   const prefix = randomUUID() + ":";
   const pending = new Map<string, { controller: AbortController; mainDocument: boolean }>();
   session.webRequest.onBeforeSendHeaders(
@@ -104,9 +101,9 @@ export function registerAppProtocol(
       const headers = shapeRequestHeaders(request.headers, {
         method: request.method,
         initiatorOrigin: request.initiatorOrigin,
-        desktop: desktop(),
         internalOrigin,
       });
+      headers.delete(header);
       stripCookieMarkers(headers);
       const cookieRequest = { path: pathname, headers: request.headers, initiatorOrigin: request.initiatorOrigin };
       const cookie = await cookies.cookieHeader(cookieRequest, signal);

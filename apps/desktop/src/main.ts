@@ -9,7 +9,7 @@ import {
   type CookieIpcOptions,
 } from "@electron-webhost/cookies/main";
 import type { PortFetch } from "@electron-webhost/port-fetch";
-import { DESKTOP_PREFS_IPC, PRODUCT_HEADER_HEIGHT, shellFromEnv, type DesktopRequest } from "@repo/shared";
+import { PRODUCT_HEADER_HEIGHT, shellFromEnv } from "@repo/shared";
 import { app, type BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, session } from "electron";
 
 import type { DebugEnv } from "~/debug-env.contract.ts";
@@ -35,7 +35,6 @@ import { openFirstWindow, syncFirstVisualCookie } from "./main/first-window.ts";
 import { createLogger, type Logger } from "./main/log.ts";
 import { INTERNAL_ORIGIN } from "./main/mapping.ts";
 import { installPermissionPolicy } from "./main/permissions.ts";
-import { createPrefsStore, installPrefsIpc } from "./main/prefs.ts";
 import { registerAppProtocol } from "./main/protocol.ts";
 import type { RecoveryChoice, RecoveryDialog } from "./main/recovery.ts";
 import { refuseRemoteDebugging } from "./main/remote-debugging.ts";
@@ -278,7 +277,6 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   let mainWindowReady = false;
   const appSession = session.fromPartition("persist:app");
   installPermissionPolicy(appSession, log);
-  // Preferences the page writes through the preload; every request carries the current ones.
   const visualMirror = createVisualMirror(app.getPath("userData"), { log });
   const applyNativeTheme = () => {
     const preference = visualMirror.colorScheme();
@@ -287,7 +285,6 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   applyNativeTheme();
   app.on("before-quit", visualMirror.retryPending);
   app.once("will-quit", visualMirror.onColorSchemeChange(applyNativeTheme));
-  const prefsStore = createPrefsStore(app.getPath("userData"), { log });
   const shell = shellFromEnv({
     WEB_SHELL: "desktop",
     WEB_SHELL_PLATFORM: process.platform,
@@ -334,23 +331,6 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
     registry.fixedAppearanceFor,
     log,
   );
-  installPrefsIpc(
-    prefsStore,
-    (event) => isTrustedSender(event, registry.byContentsId(event.sender.id)),
-    (event) => {
-      for (const window of registry.windows()) {
-        if (!window.isDestroyed() && window.webContents !== event.sender && isAppUrl(window.webContents.getURL())) {
-          window.webContents.send(DESKTOP_PREFS_IPC.changed);
-        }
-      }
-    },
-  );
-  const desktop = (): DesktopRequest => ({
-    titlebar: chromePolicy.resolvedMode === "system-decorated" ? "native" : "custom",
-
-    prefs: prefsStore.current(),
-  });
-
   // Ack coalescing on the main↔utility port, the same on both ends (dev and test builds can turn it
   // off, for the benchmark's comparison).
   const ackCoalesce = debug.ackCoalesce();
@@ -414,7 +394,6 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   registerAppProtocol(appSession, {
     upstream,
     internalOrigin,
-    desktop,
     cookies,
     log,
     profile,

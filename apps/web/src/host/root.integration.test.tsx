@@ -27,7 +27,6 @@ describe("root loader", () => {
   it("reports no nonce without a Content-Security-Policy", () => {
     expect(loader(loaderArgs(createTestContext()))).toEqual({
       shell: WEB_SHELL,
-      desktop: undefined,
       nonce: undefined,
       managersInitialState: { visual: undefined },
     });
@@ -41,7 +40,6 @@ describe("root loader", () => {
     const context = createLoadContext(request, { cspNonce: "abc123" });
     expect(loader(loaderArgs(context, request))).toEqual({
       shell: WEB_SHELL,
-      desktop: undefined,
       nonce: "abc123",
       managersInitialState: { visual },
     });

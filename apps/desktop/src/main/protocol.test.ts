@@ -3,7 +3,6 @@ import { stripTypeScriptTypes } from "node:module";
 
 import { createCookieJar, type CookieStore, STORE_TIMEOUT_MS } from "@electron-webhost/cookies/main";
 import { OMIT_COOKIES_HEADER } from "@electron-webhost/cookies/shared";
-import type { DesktopRequest } from "@repo/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { APP_HOST, APP_SCHEME, APP_ORIGIN, COOKIE_JAR_ORIGIN, isAppUrl } from "./app-url.ts";
@@ -34,11 +33,6 @@ it("DC-23: the production predicate follows a changed application scheme and hos
 });
 
 type Handler = (request: Request) => Promise<Response>;
-
-const desktop = (): DesktopRequest => ({
-  titlebar: "native",
-  prefs: {},
-});
 
 const log: Logger = {
   debug: vi.fn<Logger["debug"]>(),
@@ -71,7 +65,6 @@ function setup(
   registerAppProtocol(session, {
     upstream,
     internalOrigin,
-    desktop,
     cookies: createCookieJar({
       secureScheme: true,
       store,
@@ -278,9 +271,9 @@ describe("registerAppProtocol with the cookie jar", () => {
     disconnect(8);
     expect((await handle(`${APP_ORIGIN}/path`, { headers })).type).toBe("error");
     expect(upstream).not.toHaveBeenCalled();
-    const next = networkHeaders(9, { "X-Desktop-Protocol-Request": headers["x-desktop-protocol-request"] });
+    const next = networkHeaders(9, { "X-App-Protocol-Request": headers["x-app-protocol-request"] });
     expect(await (await handle(`${APP_ORIGIN}/path`, { headers: next })).text()).toBe("ok");
-    expect(upstream.mock.calls[0][0].headers.has("x-desktop-protocol-request")).toBe(false);
+    expect(upstream.mock.calls[0][0].headers.has("x-app-protocol-request")).toBe(false);
   });
 
   it("returns the response only after the store writes and the flush, without Set-Cookie", async () => {

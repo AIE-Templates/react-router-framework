@@ -1,4 +1,3 @@
-import type { PreferenceUpdateResult, PreferenceValue } from "./preferences.ts";
 import { DESKTOP_PLATFORMS, type DesktopPlatform, type Shell, WEB_SHELL } from "./shell.ts";
 
 export interface DesktopBridge {
@@ -7,13 +6,6 @@ export interface DesktopBridge {
   readonly visualSeed: VisualMirrorSnapshot | null;
   readVisual(this: void): VisualMirrorSnapshot;
   pushVisual(this: void, raw: string): Promise<"ok" | "failed" | "unavailable">;
-  subscribePreferences?(
-    this: void,
-    rendered: Readonly<Record<string, PreferenceValue>>,
-    listener: () => void,
-  ): () => void;
-  setPref(this: void, key: string, value: PreferenceValue): Promise<PreferenceUpdateResult>;
-  removePref(this: void, key: string): Promise<PreferenceUpdateResult>;
 }
 
 export interface VisualMirrorSnapshot {

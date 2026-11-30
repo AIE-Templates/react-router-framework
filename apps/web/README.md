@@ -31,8 +31,6 @@ Compare initial document size and first visits to new dynamic paths before choos
 
 The root keeps default revalidation. A custom `shouldRevalidate` defines the freshness contract of its own loader, including explicit refreshes and mutations. Equal current/next URLs are not an explicit-refresh signal: `revalidate()` during a pending navigation targets the destination URL. If optimizing a known navigation with `defaultShouldRevalidate: false`, check every reused loader affected by that call, not just root. Keep dynamic identity and resource invalidation explicit; CSP nonces stay fixed for the document independently of loader refreshes.
 
-`src/host/preferences.integration.test.tsx` exercises the real preference helper, root loader and per-request host context through Router: save/remove, a write while navigation is waiting, and a rejected write followed by retry. It uses a controlled desktop persistence boundary and a Data Router test harness; it does not measure Framework `.data` traffic or prove SPA can read server preferences. Desktop persistence and trusted-header delivery are separately exercised by `apps/desktop/e2e/preferences.spec.ts`.
-
 ## Host and API
 
 Hono runs pages and @repo/server in the same process. src/host/app.ts composes createHostApp; web-app.ts adds static files and SPA fallback as createWebApp; vite-plugin.ts adapts development/prerendering; testing.ts provides createTestContext. server.ts is only the native Node production entry. API lives under /api.
@@ -63,7 +61,7 @@ For separate static/client hosting, build with VITE_API_ORIGIN (Docker accepts `
 
 ## Host identity
 
-The entry supplies createWebApp({ shell }); requests cannot select identity. Trusted desktop request data is distinct from stable shell facts. Web strips X-Desktop-* before Router; desktop accepts injected state. WEB_SHELL* is development-only; builds retain the web seed. Components use useAppEnvironment; document attributes mirror it. The root loader supplies shell identity on SSR and revalidation. A static SPA uses its build-time web shell even when Electron loads it.
+The entry supplies createWebApp({ shell }); requests cannot select identity. WEB_SHELL* is development-only; builds retain the web seed. Components use useAppEnvironment; document attributes mirror it. The root loader supplies shell identity on SSR and revalidation. A static SPA uses its build-time web shell even when Electron loads it.
 
 ## Layout
 
@@ -133,8 +131,8 @@ The fullstack Core host root suite also verifies web document attributes and hyd
 
 ## Electron adapters
 
-Electron-specific host contexts and preference helpers live in `~/platform/electron/shell` and `~/platform/electron/preferences`. The visual adapter supplies the document-start mirror sample and fixed window appearance to prepaint, then discovers the synchronous read and asynchronous push methods on connection. Features may consume the preference API without implementing host branches. Application code never imports `src/host`; host integration can import the adapters through `~/`.
+The Electron shell context lives in `~/platform/electron/shell`. The visual adapter supplies the document-start mirror sample and fixed window appearance to prepaint, then discovers the synchronous read and asynchronous push methods on connection. Application code never imports `src/host`; host integration can import the adapters through `~/`.
 
 `src/host/desktop-root.integration.test.tsx` covers Electron root host facts with an explicit jsdom environment and real host context.
 
-Preference cookie names use `PREFERENCE_COOKIE_PREFIX` from `@repo/shared`, derived with `cookieName("pref_")`; the default prefix is `framework-app_pref_`. Parsing and byte limits use that same constant. Old `pref-*` cookies are ignored and may reset to defaults; no compatibility layer is provided for the template. Visual storage and visual cookie derived names remain unchanged.
+Add visual settings as keys in the `VisualManager` record. Keep settings used only by the native layer, or that can take effect after first paint, in Electron main (for example with `electron-store`). Use ordinary cookies for non-visual values the first SSR frame needs.
