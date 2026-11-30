@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { usePanelEscape, usePanelState } from "~/layouts/use-panel-state";
-import { getDragRegionProps, getInteractiveProps } from "~/platform/chrome-adapter/dom-props";
+import { getDragRegionProps, getInteractiveProps } from "~/platform/window-chrome/dom-props";
 
 import { ShellChromeContext } from "./chrome-context";
 
