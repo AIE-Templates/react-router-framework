@@ -1,4 +1,4 @@
-import type { WindowChromeBridge } from "@repo/shared";
+import { parseOverlayDeclaration, type WindowChromeBridge } from "@repo/shared";
 import { act, render, screen } from "@testing-library/react";
 import { Activity, Profiler, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
@@ -294,7 +294,7 @@ it("suppresses window.desktop when chromeBridge or bridge is null and reconnects
   const second = desktopBridge("win32");
   second.subscribeWindowState = vi.fn<WindowChromeBridge["subscribeWindowState"]>(() => secondRelease);
   const providerView = render(
-    <ChromeAdapterProvider bridge={null}>
+    <ChromeAdapterProvider>
       <IndependentShell />
     </ChromeAdapterProvider>,
   );
@@ -365,4 +365,25 @@ it("does not re-render BasicShell or useOverlayAppearance on focus-only windowSt
   expect(hookRenders).toBe(initialHookRenders);
   expect(shellCommits).toBe(initialShellCommits);
   view.unmount();
+});
+
+it("declares and releases a protocol-safe owner when hydrating a prefixed root", async () => {
+  const bridge = desktopBridge("win32");
+  const tree = (
+    <ChromeAdapterProvider bridge={bridge}>
+      <CustomWindowLayout />
+    </ChromeAdapterProvider>
+  );
+  const options = { identifierPrefix: "acme.ui-" };
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(tree, options);
+  const root = await act(async () => hydrateRoot(container, tree, options));
+  try {
+    const declaration = vi.mocked(bridge.declareOverlayAppearance).mock.calls[0][0];
+    expect(parseOverlayDeclaration(declaration)).toMatchObject({ appearance: { color: "#123456" } });
+  } finally {
+    await act(async () => root.unmount());
+  }
+  const calls = vi.mocked(bridge.declareOverlayAppearance).mock.calls;
+  expect(calls[1][0]).toMatchObject({ owner: calls[0][0].owner, appearance: null });
 });
