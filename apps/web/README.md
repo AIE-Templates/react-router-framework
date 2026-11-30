@@ -8,7 +8,7 @@ Run `pnpm dev` at the workspace root for HMR at http://localhost:5173. Build wit
 
 SSR is the default. Set SSR=false for an SPA build; application route exports must be compatible. Server loaders/actions/middleware/headers (except the build-time root loader) and non-root HydrateFallback prevent SPA builds. Client data APIs can work in both modes, with a first-render skeleton followed by browser data loading.
 
-SSR documents and Router `.data` responses carry no `Cache-Control`, as in React Router, so they are not cached by default. If the deployment adds automatic caching (for example a CDN or proxy caching HTML), configure caching for these responses to suit the application: a shared cache could otherwise serve one user's cookie-dependent content, such as session data or visual preferences, to other users. Static SPA files can be cached normally.
+SSR documents and Router `.data` responses carry no `Cache-Control`, as in React Router, so they are not cached by default. If the deployment adds automatic caching (for example a CDN or proxy caching HTML), configure caching for these responses to suit the application: a shared cache could otherwise serve one user's cookie-dependent content, such as session data or visual preferences, to other users. SSR document HTML also varies with the application's user-agent product. Account for this when configuring a shared HTML cache. Static SPA files can be cached normally.
 
 Use the configured start command to serve the build through react-router-serve. Run Docker builds from the workspace root.
 
@@ -87,7 +87,9 @@ Extend existing owners when adding data features; no generic cache or account ma
 
 ### Shared components
 
-Read the root loader’s shell through `useAppEnvironment().shell` from `~/managers/environment/hooks`. Missing root data defaults to `WEB_SHELL`. If JavaScript needs the overlay’s visibility or bounds, use `navigator.windowControlsOverlay` where available. Drag and interactive props live in `~/platform/chrome-adapter/dom-props`. Reuse `~/components/appearance-settings` for appearance UI. Ordinary component tests may use `renderWithProviders` from `~/testing/render`; route-dependent components still need an explicit Router context, and provider lifecycle tests can mount providers directly.
+Read the `AppEnvironment` union directly with `useAppEnvironment()` from `~/managers/environment/hooks`. The shared parser recognizes only the application's UA product. The server entry provides its value through `DocumentEnvironmentContext` around `ServerRouter`, including on 404 and root loader errors. SSR hydration parses the same product from `navigator.userAgent`. A static SPA starts with `WEB_ENVIRONMENT` to match the prerendered HTML and adopts the browser value immediately after hydration. The root publishes `data-environment` and the desktop-only `data-platform` for CSS. Treat these values as presentation hints. Check capabilities on the bridge and validate privileged operations in the host.
+
+If JavaScript needs the overlay’s visibility or bounds, use `navigator.windowControlsOverlay` where available. Drag and interactive props live in `~/platform/chrome-adapter/dom-props`. Reuse `~/components/appearance-settings` for appearance UI. Ordinary component tests may use `renderWithProviders` from `~/testing/render`; route-dependent components still need an explicit Router context, and provider lifecycle tests can mount providers directly.
 
 Colors use Core semantic variables; viewport media widths come from `~/config/breakpoints`. CSS Modules use the components layer. `tests/architecture/styles.test.ts` checks real CSS/SCSS and TS/TSX source, including inline CSS strings. The window safety stylesheet stays inline and unlayered in `layouts/app-shell/chrome-safety.ts`.
 
