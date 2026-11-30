@@ -759,9 +759,9 @@ type NativeBridge = NonNullable<ReturnType<NativeVisualSource["connect"]>>;
 function nativeSource(read: NativeBridge["read"], push: NativeBridge["push"]): NativeVisualSource {
   return { connect: () => ({ read, push }), prepaint: () => undefined };
 }
-it("discovers the actual native bridge at connect, independently of the loader's shell", () => {
+it("discovers the actual native bridge at connect, independently of the environment hint", () => {
   expect(tab().getStatus().storage.native).toBe("absent");
-  expect(tab({ initialShell: "desktop" }).getStatus().storage.native).toBe("unavailable");
+  expect(tab({ initialEnvironment: "desktop" }).getStatus().storage.native).toBe("unavailable");
   vi.stubGlobal("desktop", {});
   expect(tab().getStatus().storage.native).toBe("unavailable");
   const manager = tab({
@@ -1255,7 +1255,7 @@ it.each([false, true])("invalidates a push after a native read failure (rediscov
   const reply = pushGate();
   const read = vi.fn<() => { record: string | null; pending: boolean }>(() => ({ record: local(), pending: false }));
   const adapter = nativeSource(read, () => reply.promise);
-  const manager = tab({ initialShell: "desktop", nativeSource: adapter });
+  const manager = tab({ initialEnvironment: "desktop", nativeSource: adapter });
   const discovery = vi.spyOn(adapter, "connect");
   try {
     manager.actions.setDirection("rtl");

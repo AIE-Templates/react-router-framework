@@ -1,4 +1,9 @@
-import { visualRecordKernel as records, type Shell, type VisualPreferences, type VisualRecord } from "@repo/shared";
+import {
+  visualRecordKernel as records,
+  type AppEnvironment,
+  type VisualPreferences,
+  type VisualRecord,
+} from "@repo/shared";
 
 import { visualBootstrapConfig, visualCodec } from "./bootstrap";
 import { readVisualCookie, writeVisualCookie } from "./cookie";
@@ -37,13 +42,13 @@ function subscriptions() {
 export type VisualManager = ReturnType<typeof createVisualManager>;
 export function createVisualManager({
   initialRecord,
-  initialShell = "web",
+  initialEnvironment = "web",
   host,
   nativeSource,
   config = visualBootstrapConfig,
 }: {
   initialRecord?: VisualRecord;
-  initialShell?: Shell["kind"];
+  initialEnvironment?: AppEnvironment["kind"];
   host?: Window;
   nativeSource?: NativeVisualSource;
   config?: typeof visualBootstrapConfig;
@@ -100,7 +105,7 @@ export function createVisualManager({
       native = nativeSource?.connect(host);
       storage.native = native
         ? "ok"
-        : initialShell === "desktop" || host.desktop !== undefined
+        : initialEnvironment === "desktop" || host.desktop !== undefined
           ? "unavailable"
           : "absent";
     } catch {

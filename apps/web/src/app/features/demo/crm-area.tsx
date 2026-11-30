@@ -79,7 +79,7 @@ export function CrmArea({ basic, report, draft }: { basic: boolean; report: bool
             </div>
             <div>
               <dt>Host</dt>
-              <dd>{environment.shell.kind}</dd>
+              <dd>{environment.kind}</dd>
             </div>
           </dl>
         </div>
