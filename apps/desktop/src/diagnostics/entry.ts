@@ -56,6 +56,7 @@ export const selectMainRun: SelectMainRun = (debug, { development, log }) => {
         try {
           const result = runSmoke(context.window, {
             profile: context.bootProfile,
+            nativeOverlay: context.nativeOverlay,
             log: context.log,
             development: context.development,
             smokeRoutes: context.server !== undefined,

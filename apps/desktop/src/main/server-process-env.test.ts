@@ -1,19 +1,13 @@
 import { EventEmitter } from "node:events";
 
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { type ChildLike, startServerProcess } from "./server-process.ts";
 
 const electron = vi.hoisted(() => ({ fork: vi.fn<(...args: unknown[]) => ChildLike>() }));
 vi.mock("electron", () => ({ utilityProcess: { fork: electron.fork }, MessageChannelMain: vi.fn<() => void>() }));
 
-const systemVersion = Object.getOwnPropertyDescriptor(process, "getSystemVersion");
-beforeEach(() => {
-  Object.defineProperty(process, "getSystemVersion", { configurable: true, value: () => "test-os" });
-});
 afterEach(() => {
-  if (systemVersion) Object.defineProperty(process, "getSystemVersion", systemVersion);
-  else Reflect.deleteProperty(process, "getSystemVersion");
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
@@ -50,8 +44,6 @@ it.each([undefined, "development", "production"])(
           DESKTOP_E2E: "1",
           NODE_COMPILE_CACHE: "/cache",
           CLIENT_DIR: "/client",
-          WEB_SHELL: "desktop",
-          WEB_SHELL_OS_VERSION: "test-os",
         }),
       });
     } finally {

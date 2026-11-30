@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { visualRecordKernel, WEB_SHELL, type VisualRecord } from "@repo/shared";
+import { visualRecordKernel, type VisualRecord } from "@repo/shared";
 import { render, waitFor } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,8 +26,6 @@ afterEach(() => {
 describe("root loader", () => {
   it("reports no nonce without a Content-Security-Policy", () => {
     expect(loader(loaderArgs(createTestContext()))).toEqual({
-      shell: WEB_SHELL,
-      desktop: undefined,
       nonce: undefined,
       managersInitialState: { visual: undefined },
     });
@@ -40,8 +38,6 @@ describe("root loader", () => {
     });
     const context = createLoadContext(request, { cspNonce: "abc123" });
     expect(loader(loaderArgs(context, request))).toEqual({
-      shell: WEB_SHELL,
-      desktop: undefined,
       nonce: "abc123",
       managersInitialState: { visual },
     });
@@ -66,10 +62,8 @@ describe("Layout", () => {
   it("marks the document as web, without desktop attributes", async () => {
     const html = renderLayout(createTestContext());
 
-    await waitFor(() => expect(html.dataset.shell).toBe("web"));
+    await waitFor(() => expect(html.dataset.environment).toBe("web"));
     expect(html.dataset.platform).toBeUndefined();
-    expect(html.dataset.titlebar).toBeUndefined();
-    expect(html.dataset.fullscreen).toBeUndefined();
   });
 
   it("marks the document as hydrated once the client code ran", async () => {

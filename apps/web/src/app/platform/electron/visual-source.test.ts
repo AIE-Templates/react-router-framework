@@ -18,7 +18,7 @@ afterEach(() => {
   delete window.desktop;
 });
 
-it("ignores a URL appearance without a desktop bootstrap", () => {
+it("ignores a URL appearance without a desktop visual seed", () => {
   const previous = location.href;
   try {
     history.replaceState(null, "", "?windowAppearance=dark");
@@ -120,7 +120,7 @@ it.each([true, false])(
       host: window,
       config,
       nativeSource: desktopVisualSource,
-      initialShell: ssr ? "desktop" : "web",
+      initialEnvironment: ssr ? "desktop" : "web",
     });
     expect(readVisual).not.toHaveBeenCalled();
     expect(manager.getSnapshot().preferences.direction).toBe("rtl");

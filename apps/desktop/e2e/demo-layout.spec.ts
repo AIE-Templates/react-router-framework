@@ -1,4 +1,4 @@
-import { expect, test, waitForApp } from "./desktop.ts";
+import { expect, test, waitForApp, windowControlsInset } from "./desktop.ts";
 
 // Explicit template coverage: derived apps may remove this suite with features/demo.
 test.describe("demo layout", { tag: "@demo" }, () => {
@@ -47,7 +47,9 @@ test.describe("demo layout", { tag: "@demo" }, () => {
         ({ BrowserWindow }, enabled) => BrowserWindow.getAllWindows()[0].setFullScreen(enabled),
         fullscreen,
       );
-      await expect(page.locator("html")).toHaveAttribute("data-fullscreen", String(fullscreen));
+      const clearance = expect.poll(() => page.evaluate(windowControlsInset));
+      if (fullscreen) await clearance.toBe(0);
+      else await clearance.toBeGreaterThan(0);
       const top = await header.boundingBox();
       const body = await editor.boundingBox();
       expect(top!.x).toBeCloseTo(body!.x, 0);
@@ -117,7 +119,7 @@ test.describe("demo layout", { tag: "@demo" }, () => {
     await header.waitFor();
     const result = await header.evaluate((el) => {
       document.documentElement.dataset.platform = "win32";
-      document.documentElement.dataset.chromeMode = "native-overlay";
+      document.documentElement.style.setProperty("--app-window-safe-top", "48px");
       const title = el.querySelector("strong")!;
       title.textContent = "Quarterly report ".repeat(100);
       const style = getComputedStyle(el);
@@ -344,7 +346,7 @@ test.describe("demo layout", { tag: "@demo" }, () => {
     expect(await page.evaluate(() => Reflect.get(window, "e2eBeforeReload"))).toBeUndefined();
     await expect(page.getByRole("combobox", { name: "Title bar" })).toHaveValue("standalone");
     // The preload bridge is recreated with the new document.
-    expect(await page.evaluate(() => typeof window.desktop?.subscribeWindowState)).toBe("function");
+    expect(await page.evaluate(() => window.desktop?.platform)).toBe(process.platform);
   });
 
   test("Home preserves the document, draft and existing query settings", async ({ desktop: { page } }) => {

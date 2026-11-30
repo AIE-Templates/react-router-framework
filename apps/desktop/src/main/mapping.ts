@@ -1,6 +1,5 @@
 import { CookieStoreLookupError } from "@electron-webhost/cookies/main";
 import { PortBusyError, PortClosedError, PortFetchTimeoutError, RemoteFetchError } from "@electron-webhost/port-fetch";
-import { DESKTOP_HEADERS, type DesktopRequest, isDesktopHeader } from "@repo/shared";
 
 import { APP_ORIGIN, isAppUrl } from "./app-url.ts";
 
@@ -28,8 +27,6 @@ export function toAppUrl(url: string, internalOrigin = INTERNAL_ORIGIN): string 
 export interface RequestShape {
   method: string;
   initiatorOrigin?: string;
-  /** What the main process knows about the window right now, injected as `x-desktop-*` headers. */
-  desktop: DesktopRequest;
   internalOrigin?: string;
 }
 
@@ -38,18 +35,16 @@ export interface RequestShape {
  * - `Origin` and `Referer` are rewritten to the internal origin when present. Chromium does not
  *   always supply an Origin on a custom scheme. For non-GET/HEAD requests from the application
  *   or with no initiator, supply the missing Origin and Sec-Fetch-Site for the upstream CSRF check.
- * - Any `x-desktop-*` header a page sent is dropped, then the main process's own values are set, so
- *   page scripts cannot forge them.
  * - Any `Cookie` header is dropped: Chromium sends none for `app://`, and the cookies the server gets
  *   come from the main process's jar only, which the caller adds afterwards.
  */
 export function shapeRequestHeaders(
   headers: Headers,
-  { method, initiatorOrigin, desktop, internalOrigin = INTERNAL_ORIGIN }: RequestShape,
+  { method, initiatorOrigin, internalOrigin = INTERNAL_ORIGIN }: RequestShape,
 ): Headers {
   const out = new Headers();
   for (const [name, value] of headers) {
-    if (isDesktopHeader(name) || name === "host" || name === "cookie") continue;
+    if (name === "host" || name === "cookie") continue;
     out.append(name, name === "origin" || name === "referer" ? toInternal(value, internalOrigin) : value);
   }
   if (
@@ -61,23 +56,7 @@ export function shapeRequestHeaders(
     out.set("origin", internalOrigin);
     out.set("sec-fetch-site", "same-origin");
   }
-  out.set(DESKTOP_HEADERS.titlebar, desktop.titlebar);
-  out.set(DESKTOP_HEADERS.chromeMode, desktop.chromeMode);
-  out.set(DESKTOP_HEADERS.fullscreen, desktop.fullscreen ? "1" : "0");
-  out.set(DESKTOP_HEADERS.prefs, asciiJson(desktop.prefs));
   return out;
-}
-
-/**
- * JSON with every non-ASCII character as a `\uXXXX` escape (surrogate pairs become two escapes),
- * so the value is a valid header ByteString: `Headers` throws on code units above 255, and a Chinese
- * theme name in the preferences must not take every request down. `JSON.parse` undoes the escapes.
- */
-export function asciiJson(value: unknown): string {
-  return JSON.stringify(value).replace(
-    /[\u007f-\uffff]/g,
-    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
 }
 
 /**

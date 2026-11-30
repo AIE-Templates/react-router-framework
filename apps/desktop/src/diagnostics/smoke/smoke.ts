@@ -16,14 +16,18 @@ const SMOKE_SSE_INTERVAL_MS = 150;
 const SMOKE_ABORT_BOUND_MS = 2_000;
 
 /** Shared with the regression test: execute the same serialized function as the renderer. */
-export const documentHydrationScript = `return await (${waitForDocumentHydration.toString()})(5000);`;
+export const documentHydrationScript = `await (${waitForDocumentHydration.toString()})(5000, ${JSON.stringify(process.platform)})`;
 
-async function waitForDocumentHydration(timeoutMs: number): Promise<boolean> {
+async function waitForDocumentHydration(timeoutMs: number, platform: string): Promise<boolean> {
   const until = Date.now() + timeoutMs;
-  while (document.documentElement.dataset.hydrated !== "true" && Date.now() < until) {
+  const ready = () => {
+    const { hydrated, environment, platform: documentPlatform } = document.documentElement.dataset;
+    return hydrated === "true" && environment === "desktop" && documentPlatform === platform;
+  };
+  while (!ready() && Date.now() < until) {
     await new Promise<void>((resolve) => setTimeout(resolve, 25));
   }
-  return document.documentElement.dataset.hydrated === "true";
+  return ready();
 }
 
 interface Check {
@@ -44,6 +48,7 @@ export async function runSmoke(
   win: BrowserWindow,
   {
     profile,
+    nativeOverlay,
     log,
     development = false,
     smokeRoutes = false,
@@ -51,6 +56,7 @@ export async function runSmoke(
     screenshot,
   }: {
     profile: BootProfile;
+    nativeOverlay: boolean;
     log: Logger;
     development?: boolean;
     /** Whether the utility serves the `/__smoke/*` endpoints; not without a utility (development), which skips `sse`. */
@@ -89,13 +95,12 @@ export async function runSmoke(
   // ran and React hydrated; a page whose scripts were blocked or crashed never gets it.
   await check(
     "document",
-    `const d = document.documentElement; const until = Date.now() + 5000; while ((d.dataset.hydrated !== "true" || d.dataset.shell !== "desktop") && Date.now() < until) await new Promise((r) => setTimeout(r, 50)); return { href: location.href, origin: location.origin, shell: d.dataset.shell, platform: d.dataset.platform, titlebar: d.dataset.titlebar, chromeMode: d.dataset.chromeMode, fullscreen: d.dataset.fullscreen, hydrated: d.dataset.hydrated === "true" }`,
+    `${documentHydrationScript}; const d = document.documentElement; return { href: location.href, origin: location.origin, environment: d.dataset.environment, platform: d.dataset.platform, hydrated: d.dataset.hydrated === "true" }`,
     (v) =>
       isRecord(v) &&
       v.origin === APP_ORIGIN &&
-      v.shell === "desktop" &&
-      typeof v.platform === "string" &&
-      (v.chromeMode === "system-decorated" || v.chromeMode === "native-overlay") &&
+      v.environment === "desktop" &&
+      v.platform === process.platform &&
       v.hydrated === true,
   );
   await check(
@@ -126,40 +131,10 @@ export async function runSmoke(
   );
   await check(
     "preload",
-    `const bridge = window.desktop; return bridge ? { platform: bridge.platform, version: bridge.version, bootstrap: bridge.bootstrap } : null`,
-    (v) => isRecord(v) && typeof v.platform === "string",
+    `const bridge = window.desktop; return bridge ? { platform: bridge.platform, version: bridge.version } : null`,
+    (v) => isRecord(v) && v.platform === process.platform && typeof v.version === "string" && v.version.length > 0,
   );
 
-  const checkChrome = async (suffix = "") => {
-    await check(
-      `chromeBootstrap${suffix}`,
-      `const d = document.documentElement; const b = window.desktop?.bootstrap; return { protocol: b?.protocolVersion, kind: b?.shell.kind, platform: b?.shell.platform, htmlPlatform: d.dataset.platform, mode: b?.mode, htmlMode: d.dataset.chromeMode, shell: d.dataset.shell }`,
-      (v) =>
-        isRecord(v) &&
-        v.protocol === 1 &&
-        v.kind === "desktop" &&
-        v.shell === "desktop" &&
-        v.platform === v.htmlPlatform &&
-        v.mode === v.htmlMode &&
-        (v.mode === "system-decorated" || v.mode === "native-overlay"),
-    );
-    await check(
-      `chromeState${suffix}`,
-      `const bridge = window.desktop; let calls = 0; let unsubscribe; const state = await new Promise((resolve) => { unsubscribe = bridge.subscribeWindowState((value) => { calls++; resolve(value); }); }); unsubscribe(); unsubscribe(); const before = calls; let stop; const next = await new Promise((resolve) => { stop = bridge.subscribeWindowState(resolve); }); stop(); await new Promise((resolve) => setTimeout(resolve, 20)); return { state, next, before, after: calls, unsubscribe: typeof unsubscribe };`,
-      (v) =>
-        isRecord(v) &&
-        validWindowState(v.state) &&
-        validWindowState(v.next) &&
-        v.before === v.after &&
-        v.unsubscribe === "function",
-    );
-  };
-  await checkChrome();
-  await check(
-    "chromeAppearanceInvalid",
-    `return await window.desktop.declareOverlayAppearance({owner:"smoke", revision:1, appearance:{ color:"url(bad)", height:-1, extra:true }})`,
-    (v) => isRecord(v) && v.status === "rejected" && v.reason === "invalid-appearance",
-  );
   await check(
     "chromeSafety",
     `const root = document.querySelector(".root-frame"); const fallback = root?.querySelector(":scope > .root-chrome-fallback"); const content = root?.querySelector(":scope > .root-content"); if (!fallback || !content) return { missing: true }; const overlay = navigator.windowControlsOverlay; const rect = overlay?.getTitlebarAreaRect(); const safeTop = overlay?.visible ? rect.y + rect.height : 0;
@@ -179,18 +154,19 @@ export async function runSmoke(
             return true;
           });
       });
-      const owner = content.querySelector("[data-window-safe-area-owner]"); let fallbackHeight, fallbackContentTop; try { owner?.removeAttribute("data-window-safe-area-owner"); fallbackHeight = fallback.getBoundingClientRect().height; fallbackContentTop = content.getBoundingClientRect().top; } finally { owner?.setAttribute("data-window-safe-area-owner", ""); } const controls = [...root.querySelectorAll("button, input, select, a[href]")].map((element) => element.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); return { mode: document.documentElement.dataset.chromeMode, fullscreen: document.documentElement.dataset.fullscreen === "true", overlayVisible: overlay?.visible ?? false, safeTop, fallbackHeight, fallbackContentTop, fallbackActive, drag: !!drag, dragStyle: drag ? getComputedStyle(drag).getPropertyValue("app-region") : "", overlap: controls.some((r) => r.top < safeTop - 1 && !(rect && r.left >= rect.x - 1 && r.right <= rect.x + rect.width + 1 && r.top >= rect.y - 1)), controls: controls.length };`,
+      const owner = content.querySelector("[data-window-safe-area-owner]"); let fallbackHeight, fallbackContentTop; try { owner?.removeAttribute("data-window-safe-area-owner"); fallbackHeight = fallback.getBoundingClientRect().height; fallbackContentTop = content.getBoundingClientRect().top; } finally { owner?.setAttribute("data-window-safe-area-owner", ""); } const controls = [...root.querySelectorAll("button, input, select, a[href]")].map((element) => element.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); return { overlayVisible: overlay?.visible ?? false, safeTop, fallbackHeight, fallbackContentTop, fallbackActive, drag: !!drag, dragStyle: drag ? getComputedStyle(drag).getPropertyValue("app-region") : "", overlap: controls.some((r) => r.top < safeTop - 1 && !(rect && r.left >= rect.x - 1 && r.right <= rect.x + rect.width + 1 && r.top >= rect.y - 1)), controls: controls.length };`,
     (v) =>
       isRecord(v) &&
       ((v.drag === true && v.dragStyle === "drag") ||
-        (v.fallbackActive === true && v.safeTop === 0 && (v.mode === "system-decorated" || v.fullscreen === true))) &&
+        (v.fallbackActive === true && v.safeTop === 0 && v.overlayVisible === false)) &&
       v.overlap === false &&
       typeof v.safeTop === "number" &&
       typeof v.fallbackHeight === "number" &&
       typeof v.fallbackContentTop === "number" &&
       Math.abs(v.fallbackHeight - v.safeTop) <= 1 &&
       v.fallbackContentTop >= v.safeTop - 1 &&
-      (v.mode !== "native-overlay" || v.fullscreen === true || (v.overlayVisible === true && v.safeTop > 0)),
+      v.overlayVisible === (nativeOverlay && !win.isFullScreen()) &&
+      (v.overlayVisible ? v.safeTop > 0 : v.safeTop === 0),
   );
   // Stylesheets must apply: a wrong MIME type or a CSP violation would leave the page unstyled while
   // every other check passes. In development Vite injects CSS as <style> elements, so only the
@@ -256,7 +232,7 @@ export async function runSmoke(
     }
   }
 
-  // A real document reload must recreate the preload and document-scoped IPC subscription.
+  // A real document reload must recreate the preload and hydrated root.
   try {
     await new Promise<void>((resolve, reject) => {
       const finished = () => {
@@ -272,16 +248,16 @@ export async function runSmoke(
     });
     await check(
       "documentReload",
-      `const d = document.documentElement; const until = Date.now() + 5000; while ((d.dataset.hydrated !== "true" || d.dataset.shell !== "desktop") && Date.now() < until) await new Promise((r) => setTimeout(r, 50)); return { hydrated: d.dataset.hydrated, shell: d.dataset.shell, mode: d.dataset.chromeMode, href: location.href };`,
+      `${documentHydrationScript}; const d = document.documentElement; return { hydrated: d.dataset.hydrated, environment: d.dataset.environment, platform: d.dataset.platform, bridgePlatform: window.desktop?.platform, href: location.href };`,
       (v) =>
         isRecord(v) &&
         v.hydrated === "true" &&
-        v.shell === "desktop" &&
-        (v.mode === "system-decorated" || v.mode === "native-overlay") &&
+        v.environment === "desktop" &&
+        v.platform === process.platform &&
+        v.bridgePlatform === process.platform &&
         typeof v.href === "string" &&
         isAppUrl(v.href),
     );
-    await checkChrome("AfterReload");
   } catch (error) {
     checks.documentReload = { ok: false, detail: error instanceof Error ? error.message : String(error) };
   }
@@ -292,11 +268,12 @@ export async function runSmoke(
     await win.loadURL(`${APP_ORIGIN}/__layout_smoke_missing__`);
     await check(
       "routeErrorSafety",
-      `const until = Date.now() + 5000; while ((document.documentElement.dataset.hydrated !== "true" || !document.querySelector("main")?.textContent.includes("404")) && Date.now() < until) await new Promise((r) => setTimeout(r, 25)); const fallback = document.querySelector(".root-chrome-fallback"); const main = document.querySelector("main"); const native = navigator.windowControlsOverlay; const safe = native?.getTitlebarAreaRect(); const top = native?.visible ? safe.y + safe.height : 0; return { error: main?.textContent.includes("404"), shell: document.documentElement.dataset.shell, fallback: !!fallback, height: fallback?.getBoundingClientRect().height, contentTop: main?.getBoundingClientRect().top, safeTop: top };`,
+      `const until = Date.now() + 5000; while ((document.documentElement.dataset.hydrated !== "true" || document.documentElement.dataset.environment !== "desktop" || !document.querySelector("main")?.textContent.includes("404")) && Date.now() < until) await new Promise((r) => setTimeout(r, 25)); const fallback = document.querySelector(".root-chrome-fallback"); const main = document.querySelector("main"); const native = navigator.windowControlsOverlay; const safe = native?.getTitlebarAreaRect(); const top = native?.visible ? safe.y + safe.height : 0; return { error: main?.textContent.includes("404"), environment: document.documentElement.dataset.environment, platform: document.documentElement.dataset.platform, fallback: !!fallback, height: fallback?.getBoundingClientRect().height, contentTop: main?.getBoundingClientRect().top, safeTop: top };`,
       (v) =>
         isRecord(v) &&
         v.error === true &&
-        v.shell === "desktop" &&
+        v.environment === "desktop" &&
+        v.platform === process.platform &&
         v.fallback === true &&
         typeof v.height === "number" &&
         typeof v.contentTop === "number" &&
@@ -304,7 +281,7 @@ export async function runSmoke(
         v.height >= v.safeTop - 1 &&
         v.contentTop >= v.safeTop - 1,
     );
-    // Exercise the preload on a document without a shell appearance owner.
+    // Exercise the visual mirror on the error document.
     const original = await js("return window.desktop.readVisual().record");
     const previous = records.decode(typeof original === "string" ? original : null).record;
     const dark = {
@@ -318,25 +295,6 @@ export async function runSmoke(
       pushAndRead(darkRaw),
       (v) => isDurableMirror(v, darkRaw) && win.getBackgroundColor().toLowerCase().startsWith("#17191d"),
     );
-    await check(
-      "appearanceDoesNotChangeBackground",
-      `const result = await window.desktop.declareOverlayAppearance({ owner: "smoke", revision: 1, appearance: {color: "#224466"} }); return { ...result, mode:window.desktop.bootstrap.mode };`,
-      (v) =>
-        isRecord(v) &&
-        (process.platform === "darwin" || v.mode === "system-decorated"
-          ? v.status === "unsupported"
-          : v.status === "applied" && isRecord(v.appearance) && v.appearance.color === "#224466") &&
-        win.getBackgroundColor().toLowerCase().startsWith("#17191d"),
-    );
-    await check(
-      "appearanceRelease",
-      `const result = await window.desktop.declareOverlayAppearance({owner: "smoke", revision: 2, appearance:null}); return { ...result, mode:window.desktop.bootstrap.mode };`,
-      (v) =>
-        isRecord(v) &&
-        (process.platform === "darwin" || v.mode === "system-decorated"
-          ? v.status === "unsupported"
-          : v.status === "applied" && isRecord(v.appearance) && v.appearance.color === "#17191d"),
-    );
     const restored = records.encode({
       version: 1,
       stamp: records.nextStamp([dark]),
@@ -345,7 +303,7 @@ export async function runSmoke(
     await check("visualMirrorRestore", pushAndRead(restored), (v) => isDurableMirror(v, restored));
 
     await win.loadURL(returnUrl);
-    await check("returnFromError", documentHydrationScript, (v) => v === true);
+    await check("returnFromError", `return ${documentHydrationScript};`, (v) => v === true);
   } catch (error) {
     checks.routeErrorSafety = { ok: false, detail: error instanceof Error ? error.message : String(error) };
   }
@@ -409,16 +367,6 @@ export function sseStreamed(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-function validWindowState(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    Number.isSafeInteger(value.revision) &&
-    typeof value.focused === "boolean" &&
-    typeof value.maximized === "boolean" &&
-    typeof value.fullscreen === "boolean"
-  );
 }
 
 const pushAndRead = (raw: string) =>

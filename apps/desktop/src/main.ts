@@ -9,13 +9,7 @@ import {
   type CookieIpcOptions,
 } from "@electron-webhost/cookies/main";
 import type { PortFetch } from "@electron-webhost/port-fetch";
-import {
-  DESKTOP_PREFS_IPC,
-  PRODUCT_HEADER_HEIGHT,
-  shellFromEnv,
-  type DesktopBootstrap,
-  type DesktopRequest,
-} from "@repo/shared";
+import { DESKTOP_PLATFORMS, desktopUserAgentToken, PRODUCT_HEADER_HEIGHT } from "@repo/shared";
 import { app, type BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, session } from "electron";
 
 import type { DebugEnv } from "~/debug-env.contract.ts";
@@ -41,7 +35,6 @@ import { openFirstWindow, syncFirstVisualCookie } from "./main/first-window.ts";
 import { createLogger, type Logger } from "./main/log.ts";
 import { INTERNAL_ORIGIN } from "./main/mapping.ts";
 import { installPermissionPolicy } from "./main/permissions.ts";
-import { createPrefsStore, installPrefsIpc } from "./main/prefs.ts";
 import { registerAppProtocol } from "./main/protocol.ts";
 import type { RecoveryChoice, RecoveryDialog } from "./main/recovery.ts";
 import { refuseRemoteDebugging } from "./main/remote-debugging.ts";
@@ -284,7 +277,11 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   let mainWindowReady = false;
   const appSession = session.fromPartition("persist:app");
   installPermissionPolicy(appSession, log);
-  // Preferences the page writes through the preload; every request carries the current ones.
+  const platform = DESKTOP_PLATFORMS.find((supported) => supported === process.platform);
+  if (!platform) throw new Error("Unsupported desktop platform");
+  appSession.setUserAgent(
+    `${appSession.getUserAgent()} ${desktopUserAgentToken({ platform, osVersion: process.getSystemVersion() })}`,
+  );
   const visualMirror = createVisualMirror(app.getPath("userData"), { log });
   const applyNativeTheme = () => {
     const preference = visualMirror.colorScheme();
@@ -293,31 +290,22 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   applyNativeTheme();
   app.on("before-quit", visualMirror.retryPending);
   app.once("will-quit", visualMirror.onColorSchemeChange(applyNativeTheme));
-  const prefsStore = createPrefsStore(app.getPath("userData"), { log });
-  const shell = shellFromEnv({
-    WEB_SHELL: "desktop",
-    WEB_SHELL_PLATFORM: process.platform,
-    WEB_SHELL_OS_VERSION: process.getSystemVersion(),
-    WEB_SHELL_DESKTOP_ENV: process.env.XDG_CURRENT_DESKTOP,
-    WEB_SHELL_SESSION_TYPE: process.env.XDG_SESSION_TYPE,
-  });
-  if (shell.kind !== "desktop") throw new Error("Unsupported desktop platform");
   const requested = process.env.DESKTOP_CHROME_MODE;
   const currentChromePolicy = () =>
     resolveChromePolicy({
-      platform: shell.platform,
+      platform,
       overlayHeight: PRODUCT_HEADER_HEIGHT,
       requestedMode: requested === "system-decorated" || requested === "custom-controls" ? requested : "native-overlay",
       themePreference: visualMirror.colorScheme(),
       darkColors: nativeTheme.shouldUseDarkColors,
     });
   const chromePolicy = currentChromePolicy();
-  const bootstrap: DesktopBootstrap = { protocolVersion: 1, shell, mode: chromePolicy.resolvedMode };
+
   if (chromePolicy.fallbackReason) log.info({ reason: chromePolicy.fallbackReason }, "using system window decoration");
   const preloadPath = join(__dirname, "preload.cjs");
   const registry = createWindowRegistry({
     session: appSession,
-    chrome: { bootstrap, currentPolicy: currentChromePolicy, visualMirror },
+    chrome: { currentPolicy: currentChromePolicy, visualMirror },
     preloadPath,
     appVersion: app.getVersion(),
     log,
@@ -340,24 +328,6 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
     registry.fixedAppearanceFor,
     log,
   );
-  installPrefsIpc(
-    prefsStore,
-    (event) => isTrustedSender(event, registry.byContentsId(event.sender.id)),
-    (event) => {
-      for (const window of registry.windows()) {
-        if (!window.isDestroyed() && window.webContents !== event.sender && isAppUrl(window.webContents.getURL())) {
-          window.webContents.send(DESKTOP_PREFS_IPC.changed);
-        }
-      }
-    },
-  );
-  const desktop = (contentsId?: number): DesktopRequest => ({
-    titlebar: chromePolicy.resolvedMode === "system-decorated" ? "native" : "custom",
-    chromeMode: chromePolicy.resolvedMode,
-    fullscreen: registry.byContentsId(contentsId)?.isFullScreen() ?? false,
-    prefs: prefsStore.current(),
-  });
-
   // Ack coalescing on the main↔utility port, the same on both ends (dev and test builds can turn it
   // off, for the benchmark's comparison).
   const ackCoalesce = debug.ackCoalesce();
@@ -421,7 +391,6 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
   registerAppProtocol(appSession, {
     upstream,
     internalOrigin,
-    desktop,
     cookies,
     log,
     profile,
@@ -489,6 +458,7 @@ async function main({ log, debug, profile, compileCacheDir, cookieKey }: Startup
     if (debug.smoke || run.modes.bench) throw err;
   });
   await run.start({
+    nativeOverlay: chromePolicy.resolvedMode === "native-overlay",
     window: first.window,
     log,
     bootProfile: profile,

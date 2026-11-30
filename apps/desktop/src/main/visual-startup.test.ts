@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { visualRecordKernel } from "@repo/shared";
+import { DESKTOP_PLATFORMS, desktopUserAgentToken, visualRecordKernel } from "@repo/shared";
 import { expect, it, vi } from "vitest";
 
 import type { Logger } from "./log.ts";
@@ -11,6 +11,13 @@ import { createAppWindow } from "./window.ts";
 
 const fixture = vi.hoisted(() => ({
   directory: "",
+  appSession: {
+    getUserAgent: () => "Chrome/145.0 Electron/45.0 Safari/537.36",
+    setUserAgent: vi.fn<Electron.Session["setUserAgent"]>(),
+    setPermissionRequestHandler: () => {},
+    setPermissionCheckHandler: () => {},
+    setDevicePermissionHandler: () => {},
+  },
   nativeTheme: { themeSource: "system", shouldUseDarkColors: true },
   construct: vi.fn<(options: Electron.BrowserWindowConstructorOptions) => void>(),
   registry: vi.fn<typeof createWindowRegistry>(),
@@ -34,11 +41,10 @@ vi.mock("electron", () => ({
   nativeTheme: fixture.nativeTheme,
   protocol: { registerSchemesAsPrivileged: () => {} },
   session: {
-    fromPartition: () => ({
-      setPermissionRequestHandler: () => {},
-      setPermissionCheckHandler: () => {},
-      setDevicePermissionHandler: () => {},
-    }),
+    fromPartition: (partition: string) => {
+      if (partition !== "persist:app") throw new Error("Unexpected application partition");
+      return fixture.appSession;
+    },
   },
 }));
 vi.mock(import("@repo/shared"), async (original) => {
@@ -59,6 +65,7 @@ it.each(["missing", "dark"] as const)(
   async (disk) => {
     vi.resetModules();
     fixture.registry.mockClear();
+    fixture.appSession.setUserAgent.mockClear();
     fixture.construct.mockClear();
     fixture.nativeTheme.themeSource = "system";
     fixture.directory = mkdtempSync(join(tmpdir(), "visual-startup-"));
@@ -86,6 +93,13 @@ it.each(["missing", "dark"] as const)(
       await stopped;
       expect(log.error).toHaveBeenCalledExactlyOnceWith({ err: stop }, "startup failed");
       const [[options]] = fixture.registry.mock.calls;
+      const platform = DESKTOP_PLATFORMS.find((supported) => supported === process.platform);
+      if (!platform) throw new Error("Unsupported desktop platform");
+      expect(options.session).toBe(fixture.appSession);
+      expect(fixture.appSession.setUserAgent).toHaveBeenCalledExactlyOnceWith(
+        `${fixture.appSession.getUserAgent()} ${desktopUserAgentToken({ platform, osVersion: "1" })}`,
+      );
+      expect(fixture.appSession.setUserAgent).toHaveBeenCalledBefore(fixture.registry);
       expect(options.chrome?.visualMirror.read()).toEqual({ record: raw, pending: false });
       expect(fixture.nativeTheme.themeSource).toBe(disk === "missing" ? "light" : "dark");
       createAppWindow(options);

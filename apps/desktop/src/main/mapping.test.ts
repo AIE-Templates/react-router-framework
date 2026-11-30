@@ -12,13 +12,6 @@ import {
   toInternalUrl,
 } from "./mapping.ts";
 
-const desktop = {
-  titlebar: "native" as const,
-  chromeMode: "system-decorated" as const,
-  fullscreen: false,
-  prefs: { theme: "dark" },
-};
-
 describe("URL mapping", () => {
   it("maps app://app to the internal origin and back", () => {
     expect(toInternalUrl("app://app/chat/42?x=1")).toBe(`${INTERNAL_ORIGIN}/chat/42?x=1`);
@@ -41,29 +34,26 @@ describe("URL mapping", () => {
 });
 
 describe("shapeRequestHeaders", () => {
-  it("rewrites Origin and Referer and injects the desktop headers", () => {
+  it("rewrites Origin and Referer", () => {
     const headers = shapeRequestHeaders(
       new Headers({ origin: APP_ORIGIN, referer: `${APP_ORIGIN}/page`, accept: "text/html", host: "app" }),
-      { method: "POST", desktop },
+      { method: "POST" },
     );
 
     expect(headers.get("origin")).toBe(INTERNAL_ORIGIN);
     expect(headers.get("referer")).toBe(`${INTERNAL_ORIGIN}/page`);
     expect(headers.get("accept")).toBe("text/html");
     expect(headers.has("host")).toBe(false);
-    expect(headers.get("x-desktop-titlebar")).toBe("native");
-    expect(headers.get("x-desktop-fullscreen")).toBe("0");
-    expect(headers.get("x-desktop-prefs")).toBe('{"theme":"dark"}');
   });
 
   it.each([undefined, APP_ORIGIN])("supplies missing POST origin headers for initiator %s", (initiatorOrigin) => {
-    const post = shapeRequestHeaders(new Headers(), { method: "POST", initiatorOrigin, desktop });
+    const post = shapeRequestHeaders(new Headers(), { method: "POST", initiatorOrigin });
     expect(post.get("origin")).toBe(INTERNAL_ORIGIN);
     expect(post.get("sec-fetch-site")).toBe("same-origin");
   });
 
   it.each(["GET", "HEAD"])("leaves origin headers absent on %s", (method) => {
-    const get = shapeRequestHeaders(new Headers(), { method, desktop });
+    const get = shapeRequestHeaders(new Headers(), { method });
     expect(get.has("origin")).toBe(false);
     expect(get.has("sec-fetch-site")).toBe(false);
   });
@@ -74,7 +64,6 @@ describe("shapeRequestHeaders", () => {
       const headers = shapeRequestHeaders(new Headers({ "sec-fetch-site": "cross-site" }), {
         method: "POST",
         initiatorOrigin,
-        desktop,
       });
       expect(headers.has("origin")).toBe(false);
       expect(headers.get("sec-fetch-site")).toBe("cross-site");
@@ -82,20 +71,9 @@ describe("shapeRequestHeaders", () => {
   );
 
   it("drops a Cookie header a page sent", () => {
-    const headers = shapeRequestHeaders(new Headers({ cookie: "forged=1", accept: "*/*" }), { method: "GET", desktop });
+    const headers = shapeRequestHeaders(new Headers({ cookie: "forged=1", accept: "*/*" }), { method: "GET" });
     expect(headers.has("cookie")).toBe(false);
     expect(headers.get("accept")).toBe("*/*");
-  });
-
-  it("drops x-desktop-* headers a page sent", () => {
-    const headers = shapeRequestHeaders(new Headers({ "x-desktop-titlebar": "custom", "x-desktop-evil": "1" }), {
-      method: "GET",
-      desktop: { ...desktop, fullscreen: true },
-    });
-
-    expect(headers.get("x-desktop-titlebar")).toBe("native");
-    expect(headers.has("x-desktop-evil")).toBe(false);
-    expect(headers.get("x-desktop-fullscreen")).toBe("1");
   });
 });
 
@@ -118,19 +96,6 @@ describe("shapeResponseHeaders", () => {
     expect(shapeResponseHeaders(new Headers({ location: "https://example.com/" })).get("location")).toBe(
       "https://example.com/",
     );
-  });
-});
-
-describe("asciiJson", () => {
-  it("escapes non-ASCII characters so the value is a header ByteString, and round-trips", async () => {
-    const { asciiJson } = await import("./mapping.ts");
-    const { parseDesktopHeaders, DESKTOP_HEADERS } = await import("@repo/shared");
-    const prefs = { theme: "\u4e2d\u6587\u4e3b\u9898", mood: "😀", control: "a\u0001b\n", n: 1, on: true };
-
-    const value = asciiJson(prefs);
-    expect(/^[\x20-\x7e]*$/.test(value)).toBe(true);
-    const headers = new Headers({ [DESKTOP_HEADERS.prefs]: value });
-    expect(parseDesktopHeaders(headers).prefs).toEqual(prefs);
   });
 });
 

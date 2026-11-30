@@ -65,14 +65,14 @@ See [apps/desktop/README.md](apps/desktop/README.md) for manual release launch i
 
 [Design specs](docs/specs/README.md) describe settled contracts and rationale:
 
-- **Layout and environment** ([layout.spec.md](docs/specs/layout.spec.md)): `AppRoot` provides the host environment. `BasicShell` and `NavigationShell` frame the current app area. `WindowLayout` and `WindowColumn` share header and body tracks for custom fused layouts. `AppAreaLayout` uses them for its main content and optional panels. Components read `useAppEnvironment()`; `ContentScrollRestoration` manages container scroll per history key.
+- **Layout and environment** ([layout.spec.md](docs/specs/layout.spec.md)): `AppRoot` provides the application environment derived from the application product in the request or browser user agent. `BasicShell` and `NavigationShell` frame the current app area. `WindowLayout` and `WindowColumn` share header and body tracks for custom fused layouts. `AppAreaLayout` uses them for its main content and optional panels. Components read `useAppEnvironment()`; `ContentScrollRestoration` manages container scroll per history key.
 - **Visual preferences** ([visual.spec.md](docs/specs/visual.spec.md)): `VisualManager` exposes color scheme, direction and motion to UI integrations. The prepaint initializer and body-only `AppUiProvider` slot consume the same preferences. Electron main mirrors the stamped record for cold starts and native window appearance. Renderer windows reconcile through shared Web storage.
 - **Source structure** ([structure.spec.md](docs/specs/structure.spec.md)): Feature routes and disposable demo code live under `apps/web/src/app/features`; global CSS enters through `styles/index.css` while component CSS Modules remain colocated.
 - **Desktop host and chrome** ([electron-shell.spec.md](docs/specs/electron-shell.spec.md), [window-chrome.spec.md](docs/specs/window-chrome.spec.md)): `app://app` maps to an in-process Hono utility host over `@electron-webhost/port-fetch`, with compiled build profiles (`dev`, `test`, `release`) and native overlay window chrome.
 
 ## Derived application identity
 
-Before distributing an independent application, set `APP_ID` in `packages/shared/src/app-identity.ts` (storage and preference keys derive from it) and replace the placeholder desktop `appId`, `productName`, package name, app protocol, icons and installer metadata. Remove `apps/web/src/app/features/demo` and its route registrations in `apps/web/src/app/routes.ts` when replacing the template home page.
+Before distributing an independent application, set `APP_ID` in `packages/shared/src/app-identity.ts` (storage keys and cookie names derive from it) and replace the placeholder desktop `appId`, `productName`, package name, app protocol, icons and installer metadata. Remove `apps/web/src/app/features/demo` and its route registrations in `apps/web/src/app/routes.ts` when replacing the template home page.
 
 Configure signing, notarization, update channels and platform installation separately. The test package (`out/test`) is never distributed; installers come only from the release profile. See [apps/desktop/README.md](apps/desktop/README.md).
 

@@ -2,8 +2,10 @@
 
 Browser-safe shared types, constants and validation. No Node imports or runtime dependencies. Workspace consumers use the @repo/source export condition configured in Vite, Vitest and TypeScript.
 
-Shell describes host facts. Window chrome contracts describe bootstrap, revisioned native state, bounded appearance updates and a framework-independent bridge. Host identity is supplied by the entry, never user-agent/request inference. Native fullscreen and web fullscreen are distinct.
+`AppEnvironment` is either `{ kind: "web" }` or `{ kind: "desktop", platform, osVersion }`. A desktop host appends the result of `desktopUserAgentToken({ platform, osVersion })` to its application session's UA, separated from other products by a space. The format is `<cookieSafe(APP_ID)>-desktop/1 (<platform>; <osVersion>)`, for example `framework-app-desktop/1 (win32; 10.0.26100)`. Supported platforms are `darwin`, `win32` and `linux`. Versions contain 1–64 ASCII letters, digits, dots, underscores, plus signs or hyphens and start with a letter or digit. The generator throws `TypeError` for invalid inputs.
 
-The renderer ChromeAdapter consumes WindowChromeBridge. Supply a stable bridge reference per document so appearance revisions survive adapter remounts. Request headers, IPC constants, startup arguments and preference persistence are platform-owned. AppRoot consumes shell/mode/fullscreen seeds rather than a host request object.
+`environmentFromUserAgent(ua: string | null | undefined): AppEnvironment` reads the first complete application token delimited by spaces, tabs or the ends of the UA string. Without a matching token it returns `WEB_ENVIRONMENT`. Anyone can send a valid token. Use the result for presentation only. Discover capabilities on the actual bridge and validate operations in the host.
 
-This platform includes desktop-protocol/desktop-request contracts, header constants and preference rules. DesktopBridge extends generic chrome with host preference methods. Main/preload both validate inputs; main remains authoritative. Keep server-only implementation and Electron runtime objects out of this package. Preferences allow bounded strings, finite numbers and booleans; keys and both ASCII-header/cookie byte budgets are validated consistently. They are display settings, not credentials or authorization.
+The desktop bridge exposes platform, version, the initial visual seed, and visual mirror reads and writes.
+
+Keep server-only implementation and Electron runtime objects out of this package.

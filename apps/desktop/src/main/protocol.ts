@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { type CookieJar, CookieStoreLookupError, stripCookieMarkers } from "@electron-webhost/cookies/main";
 import { type PortFetch, PortClosedError } from "@electron-webhost/port-fetch";
-import type { DesktopRequest } from "@repo/shared";
 import type { WebRequestFilter } from "electron";
 
 import { APP_ORIGIN, APP_SCHEME } from "./app-url.ts";
@@ -16,6 +15,7 @@ export const REQUEST_HEADERS_TIMEOUT_MS = 60_000;
 
 /** The part of Electron's `Session` the handler needs (structural, so tests can pass a fake). */
 export interface ProtocolSession {
+  getUserAgent(): string;
   protocol: {
     handle(scheme: string, handler: (request: Request & { initiatorOrigin?: string }) => Promise<Response>): void;
   };
@@ -23,7 +23,7 @@ export interface ProtocolSession {
     onBeforeSendHeaders(
       filter: WebRequestFilter,
       listener: (
-        details: { id: number; webContentsId?: number; resourceType?: string; requestHeaders: Record<string, string> },
+        details: { id: number; resourceType?: string; requestHeaders: Record<string, string> },
         next: (response: { requestHeaders: Record<string, string> }) => void,
       ) => void,
     ): void;
@@ -37,8 +37,6 @@ export interface AppProtocolOptions {
   upstream: PortFetch;
   /** The server's origin, as the mapped URLs name it. */
   internalOrigin: string;
-  /** The window's current title bar mode, full-screen state and preferences, injected per request. */
-  desktop: (contentsId?: number) => DesktopRequest;
   /** The server's cookies, which Chromium does not keep for `app://` (HOST-09). */
   cookies: Pick<CookieJar, "cookieHeader" | "storeResponseCookies">;
   log: Logger;
@@ -54,25 +52,24 @@ export interface AppProtocolOptions {
  */
 export function registerAppProtocol(
   session: ProtocolSession,
-  { upstream, internalOrigin, desktop, cookies, log, profile }: AppProtocolOptions,
+  { upstream, internalOrigin, cookies, log, profile }: AppProtocolOptions,
 ): void {
   // How many hashed assets the first page pulls through the port (7 today). Serving them from the
   // main process instead was measured in step 6 and made no difference to first paint.
   let assetRequests = 0;
   // Electron gives webRequest a network ID but protocol.handle only a Request. Stamp the ID on
-  // the app hop before dispatch. The session prefix distinguishes our stamp from page headers;
-  // shapeRequestHeaders strips it upstream. Electron allows one listener per webRequest event.
-  const header = "x-desktop-protocol-request";
+  // the app hop before dispatch. The session prefix distinguishes our stamp from page headers.
+  // Remove the stamp before forwarding upstream. Electron allows one listener per webRequest event.
+  const header = "x-app-protocol-request";
   const prefix = randomUUID() + ":";
-  const pending = new Map<string, { controller: AbortController; contentsId?: number; mainDocument: boolean }>();
+  const pending = new Map<string, { controller: AbortController; mainDocument: boolean }>();
   session.webRequest.onBeforeSendHeaders(
     { urls: [APP_ORIGIN + "/*"] },
-    ({ id, webContentsId, resourceType, requestHeaders }, next) => {
+    ({ id, resourceType, requestHeaders }, next) => {
       const key = prefix + id;
       if (!pending.has(key))
         pending.set(key, {
           controller: new AbortController(),
-          contentsId: webContentsId,
           mainDocument: resourceType === "mainFrame",
         });
       for (const name of Object.keys(requestHeaders)) {
@@ -105,9 +102,12 @@ export function registerAppProtocol(
       const headers = shapeRequestHeaders(request.headers, {
         method: request.method,
         initiatorOrigin: request.initiatorOrigin,
-        desktop: desktop(entry?.contentsId),
         internalOrigin,
       });
+      headers.delete(header);
+      // Chromium adds User-Agent only on its HTTP stack, not to protocol.handle requests. Forward
+      // the session's value so SSR reads the same application token as navigator.userAgent.
+      headers.set("user-agent", session.getUserAgent());
       stripCookieMarkers(headers);
       const cookieRequest = { path: pathname, headers: request.headers, initiatorOrigin: request.initiatorOrigin };
       const cookie = await cookies.cookieHeader(cookieRequest, signal);

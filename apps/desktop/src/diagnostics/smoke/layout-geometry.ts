@@ -20,7 +20,7 @@ export function snapBorderWidth(cssPx: number, devicePixelRatio: number): number
 export interface TopBandGeometry {
   /** `max(48, WCO bottom)` plus the Windows separator: the height the window's top band must have. */
   expectedWindowHeight: number;
-  /** The specified separator width in CSS px (1 on Windows native-overlay, else 0). */
+  /** The specified separator width in CSS px (1 on Windows with positive WCO clearance, else 0). */
   separator: number;
   /** Bottom of the WCO titlebar area, or 0 when there is no visible overlay. */
   safeBottom: number;

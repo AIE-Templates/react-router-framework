@@ -1,4 +1,4 @@
-import type { Shell } from "@repo/shared";
+import type { AppEnvironment } from "@repo/shared";
 import type { PropsWithChildren } from "react";
 
 import type { NativeVisualSource } from "~/managers/visual/types";
@@ -8,16 +8,20 @@ import { VisualManagerRegistry } from "./visual/registry";
 
 export function ManagersRegistry({
   initialState,
-  initialShell,
+  initialEnvironment,
   nativeSource,
   children,
 }: PropsWithChildren<{
   initialState?: ManagersInitialState;
-  initialShell?: Shell["kind"];
+  initialEnvironment?: AppEnvironment["kind"];
   nativeSource?: NativeVisualSource;
 }>) {
   return (
-    <VisualManagerRegistry nativeSource={nativeSource} initialShell={initialShell} initialState={initialState?.visual}>
+    <VisualManagerRegistry
+      nativeSource={nativeSource}
+      initialEnvironment={initialEnvironment}
+      initialState={initialState?.visual}
+    >
       {children}
     </VisualManagerRegistry>
   );

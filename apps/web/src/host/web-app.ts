@@ -3,7 +3,6 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
-import type { Shell } from "@repo/shared";
 import type { Hono, MiddlewareHandler } from "hono";
 import { compress } from "hono/compress";
 
@@ -18,12 +17,6 @@ export interface WebAppOptions {
   clientDir?: string;
   /** Whether the build renders on the server. Defaults to what the build says; tests set it. */
   ssr?: boolean;
-  /**
-   * Where the app runs: `{ kind: "web" }` (the default) or the desktop shell, whose entry passes its
-   * platform once at startup. Only the desktop shell trusts `x-desktop-*` request headers; see
-   * `createHostApp()`. `server.ts` and other web hosts leave it out.
-   */
-  shell?: Shell;
   /** The Content-Security-Policy, for rendered documents and the SPA shell alike; see `createHostApp()`. */
   csp?: HostAppOptions["csp"];
   /**
@@ -48,12 +41,10 @@ export interface WebAppOptions {
 export function createWebApp({
   clientDir = defaultClientDir(),
   ssr,
-  shell,
   csp = defaultPolicy(),
   extend,
 }: WebAppOptions = {}): Hono {
   return createHostApp({
-    shell,
     csp,
     extend: (app) => {
       extend?.(app);

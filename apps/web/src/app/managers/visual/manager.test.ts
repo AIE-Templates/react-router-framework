@@ -60,13 +60,13 @@ afterEach(() => {
 
 it.each(["web", "desktop"] as const)(
   "E18 creates no records on %s connect, event, retry or restore, even for invalid sources",
-  (shell) => {
+  (environment) => {
     localStorage.setItem(key, "{}");
     const write = vi.spyOn(Storage.prototype, "setItem");
     const writeCookie = vi.spyOn(document, "cookie", "set");
     const push = vi.fn<() => Promise<"ok">>();
     const source = nativeSource(() => ({ record: null, pending: false }), push);
-    const options = { initialShell: shell, nativeSource: shell === "desktop" ? source : undefined };
+    const options = { initialEnvironment: environment, nativeSource: environment === "desktop" ? source : undefined };
     const second = createVisualManager({ host: window, ...options });
     const read = localStorage.getItem.bind(localStorage);
     vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce((name) => {
@@ -791,9 +791,9 @@ type NativeBridge = NonNullable<ReturnType<NativeVisualSource["connect"]>>;
 function nativeSource(read: NativeBridge["read"], push: NativeBridge["push"]): NativeVisualSource {
   return { connect: () => ({ read, push }), prepaint: () => undefined };
 }
-it("discovers the actual native bridge at connect, independently of the loader's shell", () => {
+it("discovers the actual native bridge at connect, independently of the environment hint", () => {
   expect(tab().getStatus().storage.native).toBe("absent");
-  const degraded = tab({ initialShell: "desktop" });
+  const degraded = tab({ initialEnvironment: "desktop" });
   degraded.actions.setDirection("rtl");
   expect(degraded.getStatus().storage).toEqual({ local: "ok", cookie: "ok", native: "unavailable" });
   expect(records.decode(local()).record?.preferences).toEqual({ direction: "rtl" });
@@ -1450,7 +1450,7 @@ it.each([false, true])("invalidates a push after a native read failure (rediscov
   const reply = pushGate();
   const read = vi.fn<() => { record: string | null; pending: boolean }>(() => ({ record: local(), pending: false }));
   const adapter = nativeSource(read, () => reply.promise);
-  const manager = tab({ initialShell: "desktop", nativeSource: adapter });
+  const manager = tab({ initialEnvironment: "desktop", nativeSource: adapter });
   const discovery = vi.spyOn(adapter, "connect");
   try {
     manager.actions.setDirection("rtl");

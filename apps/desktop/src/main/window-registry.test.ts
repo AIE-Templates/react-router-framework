@@ -34,9 +34,6 @@ class FakeWindow extends EventEmitter {
     made.push(this);
   }
   getBounds = () => ({ x: 0, y: 0, width: 1000, height: 800 });
-  isFocused = () => true;
-  isFullScreen = () => false;
-  isMaximized = () => false;
   setBackgroundColor = vi.fn<(color: string) => void>();
   setTitleBarOverlay = vi.fn<() => void>();
   isDestroyed = () => this.destroyed;
@@ -407,15 +404,11 @@ it("uses the cold mirror for the first native background and retries pending wri
     },
   });
   const { registry } = setup(undefined, {
-    bootstrap: {
-      protocolVersion: 1,
-      shell: { kind: "desktop", platform: "win32", osVersion: "" },
-      mode: "native-overlay",
-    },
     visualMirror: mirror,
     currentPolicy: () => resolveChromePolicy({ platform: "win32", themePreference: mirror.colorScheme() }),
   });
   registry.open("app://app/", "primary");
+  expect(made[0].options?.webPreferences?.additionalArguments).toEqual(["--desktop-app-version=1"]);
   expect(made[0].options?.backgroundColor).toBe("#17191d");
   expect(open).not.toHaveBeenCalled();
   open.mockImplementationOnce(failWrite);

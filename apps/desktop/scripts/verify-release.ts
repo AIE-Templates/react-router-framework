@@ -158,7 +158,7 @@ function kill(pid: number, signal: NodeJS.Signals = "SIGKILL"): void {
 function cleanEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (value === undefined || /^(DESKTOP_|ELECTRON_|WEB_SHELL|NODE_OPTIONS$)/.test(name)) continue;
+    if (value === undefined || /^(DESKTOP_|ELECTRON_|NODE_OPTIONS$)/.test(name)) continue;
     env[name] = value;
   }
   return env;

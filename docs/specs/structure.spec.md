@@ -10,7 +10,7 @@ The dependency direction is recommended, not lint-enforced. App imports use `~/`
 
 ## Infrastructure owners
 
-`managers/environment` exposes the business environment. AppRoot composes its provider inside ChromeAdapterProvider, which owns the renderer adapter in `platform/chrome-adapter`. Host-independent contracts remain in Core; protocols and native synchronization belong to platform-specific layers. `managers/visual` owns visual state, lifecycle and adapters. `components/appearance-settings.tsx` is shared appearance UI, not a manager implementation.
+`managers/environment` exposes the AppEnvironment union. The server entry supplies a request-scoped DocumentEnvironmentContext around ServerRouter. AppRoot consumes that context on the server and parses the browser UA on the client. `platform/chrome-adapter/dom-props.ts` supplies drag and interactive markers. Host-independent contracts remain in Core; protocols and native synchronization belong to platform-specific layers. `managers/visual` owns visual state, lifecycle and adapters. `components/appearance-settings.tsx` is shared appearance UI, not a manager implementation.
 
 `providers` contains application composition points. Production root/entry.server code consumes them; `testing/render.tsx` composes AppRoot and AppUiProvider for ordinary UI tests. Its optional `appRoot` settings seed the real AppRoot. Router context remains explicit. Provider lifecycle/initial-state/unmount tests may mount providers directly; the helper is not mandatory for those tests. Only tests import testing utilities.
 
@@ -20,7 +20,7 @@ The dependency direction is recommended, not lint-enforced. App imports use `~/`
 
 The global entry is `styles/index.css`, with layer order `theme, base, mantine, components, utilities`. Base document rules, semantic tokens and shell styles live in base.css, tokens.css and shell.css. Core provides an empty ui.css integration slot, populated by UI-library layers. Component styles are colocated CSS Modules, using camelCase classes and the import name `classes`; module rules also belong to `@layer components` so utility overrides retain their intended order. UI-library layers may prefer SCSS Modules without converting inherited Core modules.
 
-`CHROME_SAFETY_CSS` in `layouts/app-shell/chrome-safety.ts` is an explicit exception: preserve inline delivery and unlayered rules so window safety does not wait for external stylesheets, providers or bootstrap.
+`CHROME_SAFETY_CSS` in `layouts/app-shell/chrome-safety.ts` is an explicit exception: preserve inline delivery and unlayered rules so WCO geometry and safe-area ownership take effect at first paint.
 
 Core semantic variables use `--app-`, including `--app-color-*`, `--app-font-sans`, `--app-radius` and `--app-shadow-surface`. Tailwind and UI-library variables derive from them. `--app-shell-*` is reserved for Mantine AppShell. Feature-private variables use exactly `--<feature>-` on that feature's root rather than :root. Feature names cannot occupy application, Mantine or Tailwind theme namespaces. Data attributes use domain-name without an application prefix; preserve existing and third-party attributes.
 

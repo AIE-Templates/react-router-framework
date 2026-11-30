@@ -1,16 +1,23 @@
 import type { Page } from "@playwright/test";
+import { DESKTOP_PLATFORMS, desktopUserAgentToken } from "@repo/shared";
 
-import { expect, test, waitForApp } from "./desktop.ts";
+import { expect, test, waitForApp, windowControlsInset } from "./desktop.ts";
 
 // What a driver adds over the in-app smoke (DESKTOP_SMOKE=1): real input events, reloads and
 // navigations made from outside the page, and the window as the main process sees it.
 
-test("the home page loads over app:// as the hydrated desktop document", async ({ desktop: { page } }) => {
+test("the home page loads over app:// as the hydrated desktop document", async ({ desktop: { app, page } }) => {
   expect(page.url()).toBe("app://app/");
   const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-shell", "desktop");
+  await expect(html).toHaveAttribute("data-environment", "desktop");
   await expect(html).toHaveAttribute("data-platform", process.platform);
   await expect(html).toHaveAttribute("data-hydrated", "true");
+  const platform = DESKTOP_PLATFORMS.find((supported) => supported === process.platform);
+  if (!platform) throw new Error("Unsupported desktop platform");
+  const osVersion = await app.evaluate(() => process.getSystemVersion());
+  expect(await page.evaluate(() => navigator.userAgent)).toContain(
+    ` ${desktopUserAgentToken({ platform, osVersion })}`,
+  );
 });
 
 test("a reload serves and hydrates the document again", async ({ desktop: { page } }) => {
@@ -18,7 +25,7 @@ test("a reload serves and hydrates the document again", async ({ desktop: { page
   await page.reload();
   await waitForApp(page);
   expect(await page.evaluate(() => Reflect.get(window, "e2eBeforeReload"))).toBeUndefined();
-  expect(await page.evaluate(() => typeof window.desktop?.subscribeWindowState)).toBe("function");
+  expect(await page.evaluate(() => window.desktop?.platform)).toBe(process.platform);
 });
 
 test("a custom layout can own native clearance independently of its drag region", async ({ desktop: { page } }) => {
@@ -105,6 +112,8 @@ test("an unknown path renders the 404 page, and the app recovers from it", async
   expect(response?.status()).toBe(process.env.SSR === "false" ? 200 : 404);
   await waitForApp(page);
   await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-environment", "desktop");
+  await expect(page.locator("html")).toHaveAttribute("data-platform", process.platform);
   await page.goto("app://app/");
   await waitForApp(page);
 });
@@ -132,16 +141,6 @@ test("the window is shown, confined to app://app and has the trusted bridge", as
     return { count: BrowserWindow.getAllWindows().length, visible: w?.isVisible(), url: w?.webContents.getURL() };
   });
   expect(win).toEqual({ count: 1, visible: true, url: "app://app/" });
-  const bridge = await page.evaluate(async () => {
-    const desktop = window.desktop!;
-    let stop: (() => void) | undefined;
-    const state = await new Promise((resolve) => {
-      stop = desktop.subscribeWindowState(resolve);
-    });
-    stop?.();
-    return { mode: desktop.bootstrap?.mode, platform: desktop.platform, state };
-  });
-  expect(bridge.platform).toBe(process.platform);
-  expect(bridge.mode).toBe("native-overlay");
-  expect(bridge.state).toMatchObject({ maximized: false, fullscreen: false });
+  expect(await page.evaluate(() => window.desktop?.platform)).toBe(process.platform);
+  await expect.poll(() => page.evaluate(windowControlsInset)).toBeGreaterThan(0);
 });

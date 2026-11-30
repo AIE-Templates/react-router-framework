@@ -1,49 +1,41 @@
-import { render, waitFor } from "@testing-library/react";
+import { desktopUserAgentToken } from "@repo/shared";
+import { render } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Layout } from "./root";
 
 afterEach(() => {
-  delete window.desktop;
   vi.restoreAllMocks();
   for (const name of Object.keys(document.documentElement.dataset)) delete document.documentElement.dataset[name];
 });
 
+// React renders <html> as the document's own element, so the attributes land on documentElement.
+function renderLayout(page: React.ReactNode) {
+  // <html> inside the test container is invalid nesting, which React reports.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // ScrollRestoration scrolls, which jsdom does not implement.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const Stub = createRoutesStub([{ id: "root", path: "/", Component: () => <Layout>{page}</Layout> }]);
+  return render(<Stub initialEntries={["/"]} />);
+}
+
 describe("Layout", () => {
-  it("keeps inline safety and bootstrap handoff available when root data is missing", async () => {
-    const release = vi.fn<() => void>();
-    window.desktop = {
-      platform: "darwin",
-      version: "1",
-      bootstrap: {
-        protocolVersion: 1,
-        shell: { kind: "desktop", platform: "darwin", osVersion: "26" },
-        mode: "system-decorated",
-      },
-      subscribeWindowState: () => release,
-      declareOverlayAppearance: async () => ({ status: "unsupported", reason: "system-decorated" }),
-    };
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    const Stub = createRoutesStub([
-      {
-        id: "root",
-        path: "/",
-        Component: () => (
-          <Layout>
-            <main>Root error fallback</main>
-          </Layout>
-        ),
-      },
-    ]);
-    const { unmount } = render(<Stub />);
-    await waitFor(() => expect(document.documentElement.dataset.shell).toBe("desktop"));
-    expect(document.documentElement.dataset.titlebar).toBe("native");
+  it("keeps inline safety and the web environment available without root data", () => {
+    renderLayout(<main>Root error fallback</main>);
+    expect(document.documentElement.dataset.environment).toBe("web");
+    expect(document.documentElement.dataset.platform).toBeUndefined();
     expect(document.querySelector("#window-chrome-safety")?.textContent).toContain("env(titlebar-area-height,0px)");
     expect(document.querySelector(".root-frame > .root-chrome-fallback [data-window-drag]")).not.toBeNull();
     expect(document.querySelector(".root-content main")).toHaveTextContent("Root error fallback");
-    unmount();
-    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("renders the desktop environment and platform without root loader data", () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      desktopUserAgentToken({ platform: "win32", osVersion: "10" }),
+    );
+    renderLayout(<main>Workspace</main>);
+    expect(document.documentElement.dataset.environment).toBe("desktop");
+    expect(document.documentElement.dataset.platform).toBe("win32");
   });
 });

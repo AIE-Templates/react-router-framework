@@ -74,7 +74,7 @@ export function hasMarker(code: string, marker: Pick<BundleMarker, "text" | "nam
 
 /**
  * Every `DESKTOP_*` name in `code` on its own (not the tail of a longer name such as
- * `WEB_SHELL_DESKTOP_ENV`), sorted, without duplicates.
+ * `MY_DESKTOP_NAME`), sorted, without duplicates.
  */
 export function desktopNames(code: string): string[] {
   const names = code.matchAll(new RegExp(`(?<!${NAME_CHARACTER})DESKTOP_[A-Z0-9_]+`, "g"));

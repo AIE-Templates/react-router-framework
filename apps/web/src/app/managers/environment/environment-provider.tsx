@@ -1,10 +1,16 @@
-import type { ReactNode } from "react";
-
-import { useChromeSnapshot } from "~/platform/chrome-adapter/hooks";
+import { WEB_ENVIRONMENT, type AppEnvironment } from "@repo/shared";
+import { useSyncExternalStore, type PropsWithChildren } from "react";
 
 import { EnvironmentContext } from "./context";
 
-export function EnvironmentProvider({ children }: { children: ReactNode }) {
-  const environment = useChromeSnapshot();
-  return <EnvironmentContext.Provider value={environment}>{children}</EnvironmentContext.Provider>;
+// The application session's UA is fixed for the lifetime of the document.
+const subscribe = () => () => {};
+
+export function EnvironmentProvider({ environment, children }: PropsWithChildren<{ environment: AppEnvironment }>) {
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    () => environment,
+    () => (APP_SSR ? environment : WEB_ENVIRONMENT),
+  );
+  return <EnvironmentContext.Provider value={snapshot}>{children}</EnvironmentContext.Provider>;
 }

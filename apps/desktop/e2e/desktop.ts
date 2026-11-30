@@ -71,7 +71,7 @@ export async function launch(
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
     // Nothing from a developer's shell that changes what the app does.
-    if (value === undefined || /^(DESKTOP_|WEB_SHELL|ELECTRON_RUN_AS_NODE$|NODE_OPTIONS$)/.test(name)) continue;
+    if (value === undefined || /^(DESKTOP_|ELECTRON_RUN_AS_NODE$|NODE_OPTIONS$)/.test(name)) continue;
     env[name] = value;
   }
   Object.assign(env, spec.env, { DESKTOP_E2E: "1" });
@@ -143,7 +143,6 @@ export async function launch(
   }
 }
 
-/** Waits until the page is the hydrated desktop document. */
 /**
  * Waits until the document hydrated and React Router finished its initial matches. In SPA builds the
  * root can hydrate while child route modules are still loading; a host fault in that window makes
@@ -153,9 +152,17 @@ export async function waitForApp(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
       document.documentElement.dataset.hydrated === "true" &&
-      document.documentElement.dataset.shell === "desktop" &&
+      window.desktop?.platform !== undefined &&
       Reflect.get(window, "__reactRouterDataRouter")?.state.initialized === true,
   );
+}
+
+export function windowControlsInset(): number {
+  const host: Navigator & { windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect } } = navigator;
+  const overlay = host.windowControlsOverlay;
+  if (!overlay?.visible) return 0;
+  const rect = overlay.getTitlebarAreaRect();
+  return rect.y + rect.height;
 }
 
 /** Quits the app the way a user does (`app.quit()`, so `before-quit` runs) and waits for the process. */

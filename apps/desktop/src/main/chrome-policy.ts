@@ -1,4 +1,7 @@
-import { VISUAL_DEFAULTS, type ChromeMode, type VisualPreferences, type OverlayAppearance } from "@repo/shared";
+import { VISUAL_DEFAULTS, type VisualPreferences } from "@repo/shared";
+
+type ChromeMode = "native-overlay" | "custom-controls" | "system-decorated";
+export type OverlayAppearance = Electron.TitleBarOverlayOptions;
 
 export interface ChromePolicy {
   platform: string;
