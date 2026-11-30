@@ -359,6 +359,7 @@ it("does not re-render BasicShell or useOverlayAppearance on focus-only windowSt
   );
   const initialHookRenders = hookRenders;
   const initialShellCommits = shellCommits;
+  expect(listener).toBeDefined();
   act(() => listener?.({ revision: 1, focused: true, maximized: false, fullscreen: false }));
   act(() => listener?.({ revision: 2, focused: false, maximized: false, fullscreen: false }));
   expect(hookRenders).toBe(initialHookRenders);
