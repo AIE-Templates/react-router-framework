@@ -129,6 +129,32 @@ describe("sandbox preload chrome bridge", () => {
     expect(wire.off).toHaveBeenCalledTimes(2);
   });
 
+  it("ignores a non-callable failure callback from the main world", async () => {
+    const bridge = await load();
+    const first = deferred();
+    wire.invoke.mockReturnValueOnce(first.promise);
+    const listener = vi.fn<(value: DesktopWindowState) => void>();
+    const report = vi.spyOn(globalThis, "queueMicrotask").mockImplementation(() => {});
+    try {
+      Reflect.apply(bridge.subscribeWindowState, undefined, [listener, "invalid"]);
+      const failed = new Promise<void>((resolve) => {
+        bridge.subscribeWindowState(listener, resolve);
+      });
+      first.resolve(null);
+      await failed;
+      expect(report).not.toHaveBeenCalled();
+      const replacement = deferred();
+      wire.invoke.mockReturnValueOnce(replacement.promise);
+      const stop = bridge.subscribeWindowState(listener);
+      replacement.resolve({ token: wire.invoke.mock.calls[1][1], state: state(1) });
+      await replacement.promise;
+      expect(listener).toHaveBeenCalledExactlyOnceWith(state(1));
+      stop();
+    } finally {
+      report.mockRestore();
+    }
+  });
+
   it("rejects unsafe appearance before IPC and exposes structured native results", async () => {
     const bridge = await load();
     expect(await bridge.declareOverlayAppearance({ owner: "shell", revision: 1, appearance: { height: 500 } })).toEqual(
