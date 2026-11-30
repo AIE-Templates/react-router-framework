@@ -120,7 +120,7 @@ it.each([true, false])(
       host: window,
       config,
       nativeSource: desktopVisualSource,
-      initialShell: ssr ? "desktop" : "web",
+      initialEnvironment: ssr ? "desktop" : "web",
     });
     expect(readVisual).not.toHaveBeenCalled();
     expect(manager.getSnapshot().preferences.direction).toBe("rtl");

@@ -1,38 +1,53 @@
+import { desktopUserAgentToken, WEB_ENVIRONMENT } from "@repo/shared";
 import { render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { useAppEnvironment } from "~/managers/environment/hooks";
 
 import { AppRoot } from "./app-root";
+import { DocumentEnvironmentContext } from "./document-environment";
 
 function Probe() {
-  const { shell } = useAppEnvironment();
-  return <output>{shell.kind === "desktop" ? shell.platform : shell.kind}</output>;
+  const environment = useAppEnvironment();
+  return <output>{environment.kind === "desktop" ? environment.platform : environment.kind}</output>;
 }
 
-it("renders the supplied shell on the server", () => {
-  const html = renderToString(
-    <AppRoot shell={{ kind: "desktop", platform: "darwin", osVersion: "26" }}>
-      <Probe />
-    </AppRoot>,
-  );
-  expect(html).toContain("<output>darwin</output>");
+it("prefers the request-scoped environment when rendering on the server", () => {
+  const clientUA = vi
+    .spyOn(window.navigator, "userAgent", "get")
+    .mockReturnValue(desktopUserAgentToken({ platform: "win32", osVersion: "10" }));
+  try {
+    for (const environment of [{ kind: "desktop", platform: "darwin", osVersion: "26" }, WEB_ENVIRONMENT] as const) {
+      const html = renderToString(
+        <DocumentEnvironmentContext.Provider value={environment}>
+          <AppRoot>
+            <Probe />
+          </AppRoot>
+        </DocumentEnvironmentContext.Provider>,
+      );
+      expect(html).toContain(`<output>${environment.kind === "desktop" ? "darwin" : "web"}</output>`);
+    }
+    expect(clientUA).not.toHaveBeenCalled();
+  } finally {
+    clientUA.mockRestore();
+  }
 });
 
-it("defaults to web and follows shell updates from the root", () => {
-  const { rerender } = render(
-    <AppRoot>
-      <Probe />
-    </AppRoot>,
-  );
-  expect(screen.getByRole("status")).toHaveTextContent("web");
-  rerender(
-    <AppRoot shell={{ kind: "desktop", platform: "win32", osVersion: "10" }}>
-      <Probe />
-    </AppRoot>,
-  );
-  expect(screen.getByRole("status")).toHaveTextContent("win32");
+it("reads the application product from the browser", () => {
+  const ua = vi
+    .spyOn(window.navigator, "userAgent", "get")
+    .mockReturnValue(desktopUserAgentToken({ platform: "win32", osVersion: "10" }));
+  try {
+    render(
+      <AppRoot>
+        <Probe />
+      </AppRoot>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("win32");
+  } finally {
+    ua.mockRestore();
+  }
 });
 
 it("requires AppRoot for application environment access", () => {

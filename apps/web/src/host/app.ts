@@ -1,5 +1,5 @@
 import { createApiClient, createInProcessFetch, createServerApp, logger } from "@repo/server";
-import { type Shell, shellFromEnv, WEB_SHELL } from "@repo/shared";
+import { type AppEnvironment, shellFromEnv, WEB_ENVIRONMENT } from "@repo/shared";
 import type { Hono } from "hono";
 import type { Logger } from "pino";
 import { createRequestHandler, RouterContextProvider } from "react-router";
@@ -14,7 +14,7 @@ import { type ContentSecurityPolicy, cspMiddleware, defaultPolicy } from "./csp"
 declare module "hono" {
   interface ContextVariableMap {
     /** Where the app runs, from the host's entry point. Set for every request that reaches React Router. */
-    shell: Shell;
+    shell: AppEnvironment;
   }
 }
 
@@ -27,7 +27,7 @@ export interface HostAppOptions {
    * Where the app runs, fixed for the life of the process: `{ kind: "web" }` (the default) or the
    * desktop shell, whose entry passes it.
    */
-  shell?: Shell;
+  shell?: AppEnvironment;
   /**
    * Registers middleware and routes after the API and its JSON 404 and before React Router;
    * `createWebApp()` adds static files and the SPA shell there.
@@ -51,7 +51,7 @@ export interface HostAppOptions {
  * is on, and the SPA shell (root route with HydrateFallback) otherwise, which is also how the shell
  * is prebuilt.
  */
-export function createHostApp({ shell = WEB_SHELL, extend, csp = defaultPolicy() }: HostAppOptions = {}): Hono {
+export function createHostApp({ shell = WEB_ENVIRONMENT, extend, csp = defaultPolicy() }: HostAppOptions = {}): Hono {
   const app = createServerApp();
   // Loaders and actions call this app's API in-process, under the request's ID and logger.
   const fetch = createInProcessFetch(app);
@@ -98,8 +98,8 @@ export function getHostApp(): Hono {
 export function developmentShell(
   env: Record<string, string | undefined> = process.env,
   development: boolean = import.meta.env.DEV,
-): Shell {
-  return development ? shellFromEnv(env) : WEB_SHELL;
+): AppEnvironment {
+  return development ? shellFromEnv(env) : WEB_ENVIRONMENT;
 }
 
 /** What a request's loaders and actions share with the API calls they make. */
@@ -110,7 +110,7 @@ interface RequestScope {
   /** Calls the API in-process. Defaults to calling `getHostApp()`. */
   fetch?: ReturnType<typeof createInProcessFetch>;
   /** Where the app runs. Defaults to the web shell. */
-  shell?: Shell;
+  shell?: AppEnvironment;
   /** The document's Content-Security-Policy nonce, for the inline scripts React Router emits. */
   cspNonce?: string;
 }
@@ -125,7 +125,7 @@ export function createLoadContext(
     requestId,
     logger: log = logger,
     fetch = createInProcessFetch(getHostApp()),
-    shell = WEB_SHELL,
+    shell = WEB_ENVIRONMENT,
     cspNonce,
   }: RequestScope = {},
 ): RouterContextProvider {

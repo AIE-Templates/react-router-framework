@@ -1,17 +1,24 @@
 // @vitest-environment jsdom
-import { visualRecordKernel, type VisualRecord, type Shell } from "@repo/shared";
+import {
+  desktopUserAgentToken,
+  environmentFromUserAgent,
+  visualRecordKernel,
+  type VisualRecord,
+  type AppEnvironment,
+} from "@repo/shared";
 import { render, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { visualCookie } from "~/config/visual-cookie";
+import { DocumentEnvironmentContext } from "~/providers/document-environment";
 import { Layout, loader } from "~/root";
 
 import { createLoadContext } from "./app";
 import { createTestContext } from "./testing";
 
-const desktop: Shell = { kind: "desktop", platform: "darwin", osVersion: "26.1" };
+const desktop: AppEnvironment = { kind: "desktop", platform: "darwin", osVersion: "26.1" };
 function loaderArgs(
   context: RouterContextProvider,
   request = new Request("http://localhost/"),
@@ -27,15 +34,14 @@ afterEach(() => {
 });
 
 describe("root loader", () => {
-  it("reports the web shell", () => {
+  it("returns only the nonce and visual seed for the web host", () => {
     expect(loader(loaderArgs(createTestContext()))).toEqual({
-      shell: { kind: "web" },
       nonce: undefined,
       managersInitialState: { visual: undefined },
     });
   });
 
-  it("seeds desktop SSR appearance from the request cookie along with host identity", () => {
+  it("seeds desktop SSR appearance from the request cookie", () => {
     const visual: VisualRecord = { version: 1, stamp: { t: 1, id: "a" }, preferences: { colorScheme: "light" } };
     const request = new Request("http://localhost/", {
       headers: { Cookie: visualCookie.name + "=" + encodeURIComponent(visualRecordKernel.encode(visual)) },
@@ -43,7 +49,6 @@ describe("root loader", () => {
     const context = createLoadContext(request, { shell: desktop });
 
     expect(loader(loaderArgs(context, request))).toEqual({
-      shell: desktop,
       nonce: undefined,
       managersInitialState: { visual },
     });
@@ -72,20 +77,26 @@ function renderLayout(context: RouterContextProvider) {
   return document.documentElement;
 }
 describe("Layout", () => {
-  it("renders the desktop shell and platform on the server", () => {
-    const context = createLoadContext(new Request("http://localhost/"), { shell: desktop });
-    const data = loader(loaderArgs(context));
+  it("renders the desktop environment and platform from the request UA", () => {
+    const request = new Request("http://localhost/", { headers: { "user-agent": desktopUserAgentToken(desktop) } });
+    const context = createLoadContext(request);
+    const data = loader(loaderArgs(context, request));
     const Stub = createRoutesStub([{ id: "root", path: "/", Component: () => <Layout>page</Layout> }], context);
-    const html = renderToString(<Stub initialEntries={["/"]} hydrationData={{ loaderData: { root: data } }} />);
+    const html = renderToString(
+      <DocumentEnvironmentContext.Provider value={environmentFromUserAgent(request.headers.get("user-agent"))}>
+        <Stub initialEntries={["/"]} hydrationData={{ loaderData: { root: data } }} />
+      </DocumentEnvironmentContext.Provider>,
+    );
     const root = new DOMParser().parseFromString(html, "text/html").documentElement;
-    expect(root.dataset.shell).toBe("desktop");
+    expect(root.dataset.environment).toBe("desktop");
     expect(root.dataset.platform).toBe("darwin");
   });
 
-  it("keeps host identity after hydration without preload", async () => {
-    const html = renderLayout(createLoadContext(new Request("http://localhost/"), { shell: desktop }));
+  it("reads the desktop environment from the browser UA without preload", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(desktopUserAgentToken(desktop));
+    const html = renderLayout(createLoadContext(new Request("http://localhost/")));
     await waitFor(() => expect(html.dataset.hydrated).toBe("true"));
-    expect(html.dataset.shell).toBe("desktop");
+    expect(html.dataset.environment).toBe("desktop");
     expect(html.dataset.platform).toBe("darwin");
   });
 });

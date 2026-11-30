@@ -23,7 +23,7 @@ describe("shellFromEnv", () => {
         WEB_SHELL_DESKTOP_ENV: "GNOME",
         WEB_SHELL_SESSION_TYPE: "wayland",
       }),
-    ).toEqual({ kind: "desktop", platform: "linux", osVersion: "6.8.0", desktopEnv: "GNOME", sessionType: "wayland" });
+    ).toEqual({ kind: "desktop", platform: "linux", osVersion: "6.8.0" });
   });
 
   it("is web for a missing or unknown platform", () => {

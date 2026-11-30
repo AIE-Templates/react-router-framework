@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
-import type { Shell } from "@repo/shared";
+import type { AppEnvironment } from "@repo/shared";
 import type { Hono, MiddlewareHandler } from "hono";
 import { compress } from "hono/compress";
 
@@ -22,7 +22,7 @@ export interface WebAppOptions {
    * Where the app runs: `{ kind: "web" }` (the default) or the desktop shell, whose entry passes its
    * platform once at startup. `server.ts` and other web hosts leave it out.
    */
-  shell?: Shell;
+  shell?: AppEnvironment;
   /** The Content-Security-Policy, for rendered documents and the SPA shell alike; see `createHostApp()`. */
   csp?: HostAppOptions["csp"];
   /**

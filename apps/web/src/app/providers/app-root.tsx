@@ -1,25 +1,28 @@
-import { WEB_SHELL, type Shell } from "@repo/shared";
-import { type ReactNode } from "react";
+import { environmentFromUserAgent } from "@repo/shared";
+import { useContext, useMemo, type PropsWithChildren } from "react";
 
 import { EnvironmentProvider } from "~/managers/environment/environment-provider";
 import type { ManagersInitialState } from "~/managers/initial-state";
 import { ManagersRegistry } from "~/managers/registry";
 import { desktopVisualSource } from "~/platform/electron/visual-source";
 
+import { DocumentEnvironmentContext } from "./document-environment";
+
 export function AppRoot({
-  shell,
   children,
   managersInitialState,
-}: {
-  shell?: Shell;
-  children: ReactNode;
-  managersInitialState?: ManagersInitialState;
-}) {
+}: PropsWithChildren<{ managersInitialState?: ManagersInitialState }>) {
+  const requestEnvironment = useContext(DocumentEnvironmentContext);
+  const environment = useMemo(
+    () =>
+      requestEnvironment ?? environmentFromUserAgent(typeof window === "undefined" ? null : window.navigator.userAgent),
+    [requestEnvironment],
+  );
   return (
-    <EnvironmentProvider shell={shell ?? WEB_SHELL}>
+    <EnvironmentProvider environment={environment}>
       <ManagersRegistry
         nativeSource={desktopVisualSource}
-        initialShell={shell?.kind}
+        initialEnvironment={environment.kind}
         initialState={managersInitialState}
       >
         {children}

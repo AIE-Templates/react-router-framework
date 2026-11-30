@@ -10,7 +10,7 @@ import {
 } from "react-router";
 
 import { useAppEnvironment } from "~/managers/environment/hooks";
-import { shellContext } from "~/platform/electron/shell";
+import { readVisualRequestSeed } from "~/managers/visual/request-seed";
 
 import type { Route } from "./+types/root";
 import { CHROME_SAFETY_CSS } from "./layouts/app-shell/chrome-safety";
@@ -19,26 +19,23 @@ import { cspNonceContext } from "./lib/csp";
 import { visualServerAttributes } from "./managers/visual/bootstrap";
 import { useVisualManager } from "./managers/visual/hooks";
 import { VisualInitScript } from "./managers/visual/init-script";
-import { readVisualRequestSeed } from "./managers/visual/request-seed";
 import { AppRoot } from "./providers/app-root";
 import { AppUiProvider } from "./providers/app-ui-provider";
 import { DocumentNonceContext } from "./providers/document-nonce";
 
 import "./styles/index.css";
 
-// No external stylesheets or fonts: the desktop shell loads pages offline, and an unreachable host
-// would hold up the document (Google Fonts cost 4 s in the Electron spike). Self-host fonts if needed.
+// No external stylesheets or fonts: pages may load offline (a desktop application, an intranet), and an
+// unreachable host would hold up the document. Self-host fonts if needed.
 export const links: Route.LinksFunction = () => [];
 
 /**
- * Initial host facts for AppRoot and the
- * document's Content-Security-Policy nonce for the inline scripts React Router emits (client and
+ * The document's Content-Security-Policy nonce for the inline scripts React Router emits (client and
  * server must render the same `nonce` prop, so it travels with the loader data). Allowed in both
- * rendering modes; in a SPA build it runs once at build time, so it always reports the web shell.
+ * rendering modes; in a SPA build it runs once at build time.
  */
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
-    shell: context.get(shellContext),
     nonce: context.get(cspNonceContext),
     managersInitialState: { visual: readVisualRequestSeed(request) },
   };
@@ -49,17 +46,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   const nonce = useCspNonce(data?.nonce);
   return (
-    <AppRoot shell={data?.shell} managersInitialState={data?.managersInitialState}>
+    <AppRoot managersInitialState={data?.managersInitialState}>
       <Document nonce={nonce}>{children}</Document>
     </AppRoot>
   );
 }
 
 function Document({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
-  const { shell } = useAppEnvironment();
+  const environment = useAppEnvironment();
   const visual = useVisualManager().getServerSnapshot();
   useEffect(() => {
-    // Evidence that the client bundle ran and hydration finished, for tests and the desktop smoke.
+    // Evidence that the client bundle ran and hydration finished, for tests and smoke checks.
     document.documentElement.dataset.hydrated = "true";
   }, []);
   return (
@@ -67,8 +64,8 @@ function Document({ children, nonce }: { children: React.ReactNode; nonce?: stri
       lang="en"
       suppressHydrationWarning
       {...visualServerAttributes(visual)}
-      data-shell={shell.kind}
-      data-platform={shell.kind === "desktop" ? shell.platform : undefined}
+      data-environment={environment.kind}
+      data-platform={environment.kind === "desktop" ? environment.platform : undefined}
     >
       <head>
         <meta charSet="utf-8" />

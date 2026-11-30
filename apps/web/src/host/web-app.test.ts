@@ -5,7 +5,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Shell } from "@repo/shared";
+import type { AppEnvironment } from "@repo/shared";
 import { Hono } from "hono";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -330,7 +330,7 @@ describe("with server rendering", () => {
 // after next(), c.var.shell holds the shell passed to the Router load context.
 async function shellSeenByReactRouter(web: Hono) {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  let seen: Shell | undefined;
+  let seen: AppEnvironment | undefined;
   const gateway = new Hono();
   gateway.use(async (c, next) => {
     await next();

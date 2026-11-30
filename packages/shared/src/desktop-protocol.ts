@@ -1,4 +1,4 @@
-import { DESKTOP_PLATFORMS, type DesktopPlatform, type Shell, WEB_SHELL } from "./shell.ts";
+import { DESKTOP_PLATFORMS, type DesktopPlatform, type AppEnvironment, WEB_ENVIRONMENT } from "./app-environment.ts";
 
 export interface DesktopBridge {
   readonly platform: string;
@@ -18,19 +18,16 @@ export const DESKTOP_VISUAL_IPC = { read: "desktop:visual:read", push: "desktop:
 /**
  * The shell described by environment variables, for entries that are started by another process
  * rather than called with options: the desktop dev script starts `react-router dev` with
- * `WEB_SHELL=desktop`, `WEB_SHELL_PLATFORM` (`darwin`, `win32` or `linux`), `WEB_SHELL_OS_VERSION`
- * and optionally `WEB_SHELL_DESKTOP_ENV` and `WEB_SHELL_SESSION_TYPE`. Anything else, an unknown
+ * `WEB_SHELL=desktop`, `WEB_SHELL_PLATFORM` (`darwin`, `win32` or `linux`), and `WEB_SHELL_OS_VERSION`. Anything else, an unknown
  * platform included, is the web shell.
  */
-export function shellFromEnv(env: Record<string, string | undefined>): Shell {
+export function shellFromEnv(env: Record<string, string | undefined>): AppEnvironment {
   const platform = env.WEB_SHELL_PLATFORM;
-  if (env.WEB_SHELL !== "desktop" || !isDesktopPlatform(platform)) return WEB_SHELL;
+  if (env.WEB_SHELL !== "desktop" || !isDesktopPlatform(platform)) return WEB_ENVIRONMENT;
   return {
     kind: "desktop",
     platform,
     osVersion: env.WEB_SHELL_OS_VERSION ?? "",
-    ...(env.WEB_SHELL_DESKTOP_ENV ? { desktopEnv: env.WEB_SHELL_DESKTOP_ENV } : {}),
-    ...(env.WEB_SHELL_SESSION_TYPE ? { sessionType: env.WEB_SHELL_SESSION_TYPE } : {}),
   };
 }
 
