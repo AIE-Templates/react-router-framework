@@ -5,7 +5,7 @@ import { visualRecordKernel } from "@repo/shared";
 import { useRef, useState } from "react";
 
 import { useVisualActions, useVisualState, useVisualStatus } from "~/managers/visual/hooks";
-import { getInteractiveProps } from "~/platform/chrome-adapter/dom-props";
+import { getInteractiveProps } from "~/platform/window-chrome/dom-props";
 
 import classes from "./appearance-settings.module.css";
 
