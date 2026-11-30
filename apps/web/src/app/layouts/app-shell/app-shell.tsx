@@ -1,10 +1,7 @@
-import type { OverlayAppearance } from "@repo/shared";
 import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { usePanelEscape, usePanelState } from "~/layouts/use-panel-state";
 import { getDragRegionProps, getInteractiveProps } from "~/platform/chrome-adapter/dom-props";
-import { useChromeSelector } from "~/platform/chrome-adapter/hooks";
-import { useOverlayAppearance } from "~/platform/chrome-adapter/use-overlay-appearance";
 
 import { ShellChromeContext } from "./chrome-context";
 
@@ -15,8 +12,6 @@ export interface BasicShellProps {
   headerMinHeight?: number;
   actions?: ReactNode;
   headerMode?: "standalone" | "fused";
-  /** The app shell owns native overlay appearance requests for every app area. */
-  overlayAppearance?: OverlayAppearance;
 }
 
 export interface NavigationShellProps extends BasicShellProps {
@@ -41,13 +36,8 @@ function Shell({
   actions,
   headerMinHeight,
   headerMode = "fused",
-  overlayAppearance,
   ...navigationProps
 }: BasicShellProps & Partial<NavigationShellProps>) {
-  const ready = useChromeSelector(
-    (snapshot) => !snapshot.chrome.diagnostic || snapshot.chrome.diagnostic === "host-mismatch",
-  );
-  useOverlayAppearance(overlayAppearance);
   const body = useRef<HTMLDivElement>(null);
   const navigationId = useId();
   const navigation = usePanelState(
@@ -102,22 +92,17 @@ function Shell({
     "--app-layout-header-height": headerMinHeight === undefined ? undefined : `${headerMinHeight}px`,
   };
   return (
-    <ShellChromeContext.Provider value={headerMode === "fused" && ready}>
+    <ShellChromeContext.Provider value={headerMode === "fused"}>
       <div
         className="app-shell"
         style={style}
         data-header-mode={headerMode}
-        data-chrome-ready={ready ? "" : undefined}
         data-navigation-open={navigation.open}
         data-navigation-shell={navigationProps.navigation ? "" : undefined}
       >
         {headerMode === "standalone" && (
           <header className="shell-titlebar">
-            <div
-              className="shell-titlebar-content"
-              data-window-safe-area-owner={ready ? "" : undefined}
-              {...getDragRegionProps()}
-            >
+            <div className="shell-titlebar-content" data-window-safe-area-owner="" {...getDragRegionProps()}>
               <strong>{title}</strong>
               <div {...getInteractiveProps()}>{actions}</div>
             </div>

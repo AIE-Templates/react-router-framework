@@ -6,26 +6,21 @@ The three layers describe how application pages are laid out. An **app area** is
 
 In the CRM demo, Leads, Deals and Sales report share one area in the single-area layout. In the multi-area layout, opening Deals from Leads stays within Sales. Selecting Reports in the shell switches areas and opens the sales report. Both layouts use the same three pages and route paths.
 
-| Layer           | Template implementation           | Responsibility                                                                                                                                            |
-| --------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App Root        | Root route `Layout` and `AppRoot` | The root document provides the title-bar fallback. `AppRoot` supplies the host environment, manages the runtime connection and composes global providers. |
-| App Shell       | `BasicShell` or `NavigationShell` | Frames the current area and integrates the desktop title bar. `NavigationShell` also hosts the area switcher.                                             |
-| App Area Layout | `AppAreaLayout` in the demo       | Organizes the pages, navigation and controls within the current area. Each product can reuse the template component, adapt it or supply its own layout.   |
+| Layer           | Template implementation           | Responsibility                                                                                                                                          |
+| --------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App Root        | Root route `Layout` and `AppRoot` | The root document provides the title-bar fallback. `AppRoot` supplies the shell identity and composes global providers.                                 |
+| App Shell       | `BasicShell` or `NavigationShell` | Frames the current area and integrates the desktop title bar. `NavigationShell` also hosts the area switcher.                                           |
+| App Area Layout | `AppAreaLayout` in the demo       | Organizes the pages, navigation and controls within the current area. Each product can reuse the template component, adapt it or supply its own layout. |
 
 Application providers manage themes, sessions and organization state. If the URL identifies the current organization, use it as the source of truth.
 
-The shell handles the title bar's layout, drag regions and clearance for native controls. The host supplies the initial environment and implements native window operations and IPC. Pages can supply header content and actions through the layout.
+The shell handles the title bar's layout, drag regions and clearance for native controls. The host chooses the native title-bar style, overlay and overlay height before creating the window. Pages can supply header content and actions through the layout.
 
 ## Environment and rendering (LAY-02)
 
-Web and desktop follow the same rules for SSR and SPA rendering.
+The root loader supplies the shell for SSR and hydration. A static SPA uses its build-time shell. When root data is unavailable, `AppRoot` uses `WEB_SHELL`. The document exposes `data-shell` and, for desktop shells, `data-platform`.
 
-- **First render.** SSR uses trusted host context. A static SPA starts with the build-time web seed. Hydration must match the initial HTML. Rendering does not access the bridge or wait for desktop enhancement.
-- **After mount.** `AppRoot` connects to the preload bridge if one is present. A validated bootstrap supplies the effective desktop identity and chrome mode. Root revalidation cannot overwrite them. If the bootstrap disagrees with a desktop seed, the runtime reports `host-mismatch` and lists only the differing field names. A web seed can resolve to a desktop host.
-- **Bridge unavailable.** If the bridge is missing, the bootstrap is invalid or the connection fails, the root layout still reserves space for the window controls (LAY-05).
-- **Disconnect.** Cleanup applies only to its own connection and is idempotent. Disconnect releases subscriptions and appearance ownership, clears dynamic window state and marks the connection unavailable. A reconnected shell can declare its appearance again.
-
-Document attributes mirror the runtime state. Viewport size and input characteristics do not determine host identity. Only the host can grant desktop capabilities.
+CSS reads Window Controls Overlay (WCO) geometry from `env(titlebar-area-*)` at first paint. When JavaScript needs window-control information, use `navigator.windowControlsOverlay` where available. Read `visible` and `getTitlebarAreaRect()`, and observe `geometrychange` for updates.
 
 Unknown routes return HTTP 404 under SSR. A static SPA hydrates the root route's `HydrateFallback` before its wildcard client loader raises a 404 for the route error boundary.
 
@@ -33,8 +28,8 @@ Unknown routes return HTTP 404 under SSR. A static SPA hydrates the root route's
 
 | Component         | Contract                                                                                                                                                                                                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AppRoot`         | Requires `children`. Accepts initial `shell`, `mode`, `fullscreen` and `managersInitialState`. An optional `chromeBridge` overrides preload discovery. Read window state through `useAppEnvironment().chrome`.                                                                |
-| `BasicShell`      | Requires `children`. Accepts `headerMode`, `overlayAppearance`, and standalone title-bar `title` and `actions`.                                                                                                                                                               |
+| `AppRoot`         | Requires `children`. Accepts optional `shell` and `managersInitialState`. Read the shell through `useAppEnvironment().shell`.                                                                                                                                                 |
+| `BasicShell`      | Requires `children`. Accepts `headerMode`, `headerMinHeight` and standalone title-bar `title` and `actions`.                                                                                                                                                                  |
 | `NavigationShell` | Adds required `navigation` and optional `navigationLabel` (landmark name, default `App areas`). The narrow-screen trigger reads `Switch area`.                                                                                                                                |
 | `AppAreaLayout`   | Requires `areaId`, `title` and `children`. Accepts header `actions`, `sidebar` / `sidebarTitle`, `auxiliary` / `auxiliaryTitle`, and `contentAs`. Omitted panels occupy no column.                                                                                            |
 | `WindowLayout`    | Shares grid tracks between column headers and bodies. Define tracks with `columns` or style the grid with `gridClassName`.                                                                                                                                                    |
@@ -68,9 +63,9 @@ Both shells support `headerMode="fused"` (default) and `"standalone"`, independe
 
 Native form controls, links and focusable controls in window headers exclude dragging. Empty toolbar space remains draggable. Mark custom pointer targets and portalled surfaces with `getInteractiveProps()`. Before hydration each fused header reserves the full native insets. After mount the layout subtracts the physical space outside each column using its rendered bounds, including after a position-only change. When the primary header is hidden or removed, secondary headers relinquish the window band. CSS reads the current native insets from WCO throughout.
 
-Use `getDragRegionProps()` for draggable surfaces and `getInteractiveProps()` for interactive content in a drag region. For a portal, apply the interactive marker to the rendered popup surface.
+Use `getDragRegionProps()` for draggable surfaces and `getInteractiveProps()` for interactive content in a drag region. For a portal, apply the interactive marker to the rendered popup surface. Native drag regions intercept pointer events before DOM dispatch. To sort tabs across draggable gaps, capture the pointer on the interactive tab for the active gesture, or switch the row to no-drag until the gesture ends.
 
-Window Controls Overlay (WCO) reports physical coordinates. Each visible top column reserves the portion of the native controls' inset that overlaps it, accounting for LTR/RTL, open panels and navigation width. On macOS, when the navigation rail is narrower than the native button group, its links start below the safe band and the adjacent header reserves the remaining inset. Each window owns its shell, active area, local panel state and native overlay declaration. Set `overlayAppearance` on that shell to override selected title-bar fields. Omitted fields inherit the current defaults. Removing the declaration restores the latest theme defaults. The host validates requests and applies supported values without measuring area DOM elements.
+Window Controls Overlay (WCO) reports physical coordinates. Each visible top column reserves the portion of the native controls' inset that overlaps it, accounting for LTR/RTL, open panels and navigation width. On macOS, when the navigation rail is narrower than the native button group, its links start below the safe band and the adjacent header reserves the remaining inset.
 
 ## Persistent safety boundary (LAY-05)
 
@@ -80,7 +75,7 @@ The fallback reserves `--app-window-safe-top` in normal flow. This equals the to
 
 The document reserves the safe area by default. A layout that handles clearance itself sets `data-window-safe-area-owner=""` on its visible surface inside `.root-content`. This marker only releases the document reservation. It supplies neither geometry nor a drag region. Any layout can use it, through wrappers and without a shell. Mark drag and interactive surfaces separately.
 
-The stock standalone shell marks its title-bar content. Its fused layout marks the participating primary header. Both declare ownership when their diagnostic is absent or equals `host-mismatch`. When the last owner is removed or it or an ancestor is marked `hidden`, CSS restores the fallback during the same style calculation. Layouts that hide an owner through other CSS must also set `hidden` or remove the marker. Portals outside the route content cannot claim the reservation.
+The stock standalone shell marks its title-bar content. Its fused layout marks the participating primary header. When the last owner is removed or it or an ancestor is marked `hidden`, CSS restores the fallback during the same style calculation. Layouts that hide an owner through other CSS must also set `hidden` or remove the marker. Portals outside the route content cannot claim the reservation.
 
 The top band stays in the viewport while content scrolls. Refresh and renderer reload use the same safety boundary. A desktop SPA may shift once from the fallback to its fused frame after hydration. Renderer process failure is handled by the host.
 
@@ -96,9 +91,9 @@ The top band stays in the viewport while content scrolls. Refresh and renderer r
 
 Area drawers open below the main content header. In both header modes, the area switcher drawer aligns with the bottom of the primary header of the first visible directly composed window layout. Without this anchor the drawer starts at the shell body’s top edge. Both follow the rendered header height when actions wrap. Crossing a breakpoint must preserve application state, including an unsaved draft in the current area. Layouts that use device safe-area insets as well as WCO must account for both.
 
-In fused mode, the persistent rail reserves the window header band for native-overlay windows. Other hosts reserve only the inset reported by WCO (zero in a regular browser tab). The navigation drawer and the rail below a standalone title bar need no additional band.
+In fused mode, the persistent rail reserves the window header band when WCO reports a positive top inset. A zero inset collapses the rail band. The navigation drawer and the rail below a standalone title bar need no additional band.
 
-**Header sizing.** The shell’s optional `headerMinHeight` sets a layout minimum in CSS pixels. The demo sets it to `PRODUCT_HEADER_HEIGHT` (48). The stock fused layout accommodates the larger of this minimum and the WCO safe height. Other layouts choose their own policy. On Windows in `native-overlay` mode, the band adds a 1 CSS px bottom separator. A 48px minimum with a safe height of 48px or less gives a 49px minimum band. This applies to fused inline headers, the navigation drag band and standalone title bars. The separator is outside the native overlay height. Wrapping can increase the rendered header height without requesting a taller native overlay. macOS uses the host's own height policy.
+**Header sizing.** The shell’s optional `headerMinHeight` sets a layout minimum in CSS pixels. The demo sets it to `PRODUCT_HEADER_HEIGHT` (48). The stock fused layout accommodates the larger of this minimum and the WCO safe height. Other layouts choose their own policy. On Windows with a positive WCO top inset, the band adds a 1 CSS px bottom separator. A 48px minimum with a safe height of 48px or less gives a 49px minimum band. This applies to fused inline headers, the navigation drag band and standalone title bars. The separator is outside the native overlay height. Wrapping can increase the rendered header height without requesting a taller native overlay. macOS uses the host's own height policy.
 
 In a title row shared with native controls, long titles must truncate visually while retaining their full DOM text. Actions must remain reachable when they wrap. Content must remain reachable at larger text sizes, with an explicit scroll container for each pane and no unintended horizontal or document overflow.
 
