@@ -21,6 +21,7 @@ describe("desktop bootstrap", () => {
       null,
       [],
       { ...bootstrap, protocolVersion: 2 },
+      { ...bootstrap, fixedAppearance: "dark" },
       { ...bootstrap, mode: "custom-controls" },
       { ...bootstrap, shell: { ...bootstrap.shell, platform: "other" } },
     ])

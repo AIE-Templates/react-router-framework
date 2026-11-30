@@ -10,6 +10,7 @@ export function ChromeAdapterProvider({
   children,
 }: {
   initial?: ChromeSeed;
+  /** A new bridge or resolver reference reconnects the adapter. Keep resolvers stable across renders. */
   bridge?: WindowChromeBridge | null | (() => WindowChromeBridge | undefined);
   children: ReactNode;
 }) {
