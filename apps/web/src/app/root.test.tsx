@@ -1,3 +1,4 @@
+import type { Shell } from "@repo/shared";
 import { render, waitFor } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -5,53 +6,36 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "./root";
 
 afterEach(() => {
-  delete window.desktop;
   vi.restoreAllMocks();
   for (const name of Object.keys(document.documentElement.dataset)) delete document.documentElement.dataset[name];
 });
 
 // React renders <html> as the document's own element, so the attributes land on documentElement.
-function renderLayout(page = <main>page</main>) {
+function renderLayout(page = <main>page</main>, shell?: Shell) {
   // <html> inside the test container is invalid nesting, which React reports.
   vi.spyOn(console, "error").mockImplementation(() => {});
   // ScrollRestoration scrolls, which jsdom does not implement.
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const Stub = createRoutesStub([{ id: "root", path: "/", Component: () => <Layout>{page}</Layout> }]);
-  return render(<Stub initialEntries={["/"]} />);
+  return render(
+    <Stub initialEntries={["/"]} hydrationData={shell ? { loaderData: { root: { shell } } } : undefined} />,
+  );
 }
 
 describe("Layout", () => {
-  it("keeps inline safety and bootstrap handoff available without root data", async () => {
-    const release = vi.fn<() => void>();
-    window.desktop = {
-      platform: "darwin",
-      version: "1",
-      bootstrap: {
-        protocolVersion: 1,
-        shell: { kind: "desktop", platform: "darwin", osVersion: "26" },
-        mode: "system-decorated",
-      },
-      subscribeWindowState: () => release,
-      declareOverlayAppearance: async () => ({ status: "unsupported", reason: "system-decorated" }),
-    };
-    const { unmount } = renderLayout(<main>Root error fallback</main>);
-    await waitFor(() => expect(document.documentElement.dataset.shell).toBe("desktop"));
-    expect(document.documentElement.dataset.titlebar).toBe("native");
+  it("keeps inline safety and the web shell available without root data", () => {
+    renderLayout(<main>Root error fallback</main>);
+    expect(document.documentElement.dataset.shell).toBe("web");
+    expect(document.documentElement.dataset.platform).toBeUndefined();
     expect(document.querySelector("#window-chrome-safety")?.textContent).toContain("env(titlebar-area-height,0px)");
     expect(document.querySelector(".root-frame > .root-chrome-fallback [data-window-drag]")).not.toBeNull();
     expect(document.querySelector(".root-content main")).toHaveTextContent("Root error fallback");
-    unmount();
-    expect(release).toHaveBeenCalledOnce();
   });
 
-  it("marks the document as web, without desktop attributes", async () => {
-    renderLayout();
-    const html = document.documentElement;
-
-    await waitFor(() => expect(html.dataset.shell).toBe("web"));
-    expect(html.dataset.platform).toBeUndefined();
-    expect(html.dataset.titlebar).toBeUndefined();
-    expect(html.dataset.fullscreen).toBeUndefined();
+  it("renders the shell and platform from root loader data", () => {
+    renderLayout(<main>Workspace</main>, { kind: "desktop", platform: "win32", osVersion: "10" });
+    expect(document.documentElement.dataset.shell).toBe("desktop");
+    expect(document.documentElement.dataset.platform).toBe("win32");
   });
 
   it("marks the document as hydrated once the client code ran", async () => {
