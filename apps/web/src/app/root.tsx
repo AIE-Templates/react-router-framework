@@ -55,7 +55,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function Document({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
-  const { shell, chrome } = useAppEnvironment();
+  const { shell } = useAppEnvironment();
   const visual = useVisualManager().getServerSnapshot();
   useEffect(() => {
     // Evidence that the client bundle ran and hydration finished, for tests and smoke checks.
@@ -68,12 +68,6 @@ function Document({ children, nonce }: { children: React.ReactNode; nonce?: stri
       {...visualServerAttributes(visual)}
       data-shell={shell.kind}
       data-platform={shell.kind === "desktop" ? shell.platform : undefined}
-      data-titlebar={shell.kind === "desktop" ? (chrome.mode === "system-decorated" ? "native" : "custom") : undefined}
-      data-chrome-mode={shell.kind === "desktop" ? chrome.mode : undefined}
-      data-chrome-enhancement={chrome.enhancement}
-      data-chrome-diagnostic={chrome.diagnostic}
-      data-chrome-diagnostic-fields={chrome.diagnosticFields?.join(",")}
-      data-fullscreen={chrome.fullscreen?.toString()}
     >
       <head>
         <meta charSet="utf-8" />
