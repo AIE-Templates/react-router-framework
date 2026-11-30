@@ -10,6 +10,8 @@ import {
   type Shell,
 } from "@repo/shared";
 
+import { connectOverlayDeclarations } from "./overlay-declarations";
+
 export interface ChromeState {
   /** Effective native fullscreen, seeded for hydration and cleared when disconnected. */
   readonly fullscreen?: boolean;
@@ -34,23 +36,6 @@ export interface ChromeSeed {
 }
 
 type DeclareAppearance = (owner: string, appearance: OverlayAppearance | null) => Promise<OverlayAppearanceResult>;
-
-// Recreated runtimes share the document bridge and must not restart its native sequence.
-const appearanceRevisions = new WeakMap<WindowChromeBridge, number>();
-
-async function sendDeclaration(
-  target: WindowChromeBridge,
-  owner: string,
-  appearance: OverlayAppearance | null,
-): Promise<OverlayAppearanceResult> {
-  try {
-    const revision = (appearanceRevisions.get(target) ?? 0) + 1;
-    appearanceRevisions.set(target, revision);
-    return await target.declareOverlayAppearance({ owner, revision, appearance });
-  } catch {
-    return { status: "rejected", reason: "desktop-bridge-failed" };
-  }
-}
 
 /** Framework-free document runtime. No DOM reads or bridge calls during construction or SSR. */
 export function createChromeAdapter(initial: ChromeSeed = {}) {
@@ -77,7 +62,9 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
       shell.kind === "desktop" &&
       supportsOverlayAppearance(shell.platform, chrome.mode);
     snapshot = { shell, chrome };
-    for (const listener of listeners) {
+    const registrations = [...listeners];
+    for (const listener of registrations) {
+      if (!listeners.has(listener)) continue;
       try {
         listener();
       } catch (error) {
@@ -118,9 +105,10 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
     // A stable command for this connection; focus and other window state changes keep its identity.
     getOverlayDeclaration: () => (snapshot.chrome.canSetOverlayAppearance ? declare : undefined),
     subscribe(this: void, listener: () => void) {
-      listeners.add(listener);
+      const registration = () => listener();
+      listeners.add(registration);
       return () => {
-        listeners.delete(listener);
+        listeners.delete(registration);
       };
     },
     /** Use one stable bridge reference per document, including across adapter remounts. */
@@ -139,6 +127,17 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
         });
         return stop;
       }
+      const failed = () => {
+        if (current !== generation) return;
+        const retired = disconnect(true);
+        if (retired !== generation) return;
+        publish({
+          windowState: undefined,
+          enhancement: "unavailable",
+          fullscreen: undefined,
+          diagnostic: "bridge-failed",
+        });
+      };
       try {
         const bootstrap = parseDesktopBootstrap(candidate.bootstrap);
         if (
@@ -156,18 +155,9 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
           return stop;
         }
         if (current !== generation) return stop;
-        const owners = new Set<string>();
-        releaseAppearances = () => {
-          for (const owner of owners) void sendDeclaration(candidate, owner, null);
-          owners.clear();
-        };
-        declare = async (owner, appearance) => {
-          if (current !== generation) return { status: "rejected", reason: "desktop-document-changed" };
-          if (appearance === null) owners.delete(owner);
-          else owners.add(owner);
-          const result = await sendDeclaration(candidate, owner, appearance);
-          return current === generation ? result : { status: "rejected", reason: "desktop-document-changed" };
-        };
+        const overlay = connectOverlayDeclarations(candidate, () => current === generation);
+        releaseAppearances = overlay.release;
+        declare = overlay.declare;
         const initialShell = serverSnapshot.shell;
         const diagnosticFields: string[] =
           initialShell.kind === "desktop"
@@ -193,19 +183,11 @@ export function createChromeAdapter(initial: ChromeSeed = {}) {
           if (current !== generation || !isDesktopWindowState(state)) return;
           if (snapshot.chrome.windowState && state.revision <= snapshot.chrome.windowState.revision) return;
           publish({ windowState: { ...state }, fullscreen: state.fullscreen });
-        });
+        }, failed);
         if (current === generation) release = unsubscribe;
         else unsubscribe();
       } catch {
-        if (current !== generation) return stop;
-        const retired = disconnect(true);
-        if (retired !== generation) return stop;
-        publish({
-          windowState: undefined,
-          enhancement: "unavailable",
-          fullscreen: undefined,
-          diagnostic: "bridge-failed",
-        });
+        failed();
       }
       return stop;
     },
