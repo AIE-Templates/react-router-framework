@@ -1,4 +1,3 @@
-import { WEB_SHELL } from "@repo/shared";
 import { useEffect } from "react";
 import {
   isRouteErrorResponse,
@@ -24,25 +23,25 @@ import { AppUiProvider } from "./providers/app-ui-provider";
 
 import "./styles/index.css";
 
-// No external stylesheets or fonts: pages may load offline (a desktop shell, an intranet), and an
+// No external stylesheets or fonts: pages may load offline (a desktop application, an intranet), and an
 // unreachable host would hold up the document. Self-host fonts if needed.
 export const links: Route.LinksFunction = () => [];
 
 export function loader({ request }: Route.LoaderArgs) {
-  return { shell: WEB_SHELL, managersInitialState: { visual: readVisualRequestSeed(request) } };
+  return { managersInitialState: { visual: readVisualRequestSeed(request) } };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   return (
-    <AppRoot shell={data?.shell} managersInitialState={data?.managersInitialState}>
+    <AppRoot managersInitialState={data?.managersInitialState}>
       <Document>{children}</Document>
     </AppRoot>
   );
 }
 
 function Document({ children }: { children: React.ReactNode }) {
-  const { shell } = useAppEnvironment();
+  const environment = useAppEnvironment();
   const visual = useVisualManager().getServerSnapshot();
   useEffect(() => {
     // Evidence that the client bundle ran and hydration finished, for tests and smoke checks.
@@ -53,8 +52,8 @@ function Document({ children }: { children: React.ReactNode }) {
       lang="en"
       suppressHydrationWarning
       {...visualServerAttributes(visual)}
-      data-shell={shell.kind}
-      data-platform={shell.kind === "desktop" ? shell.platform : undefined}
+      data-environment={environment.kind}
+      data-platform={environment.kind === "desktop" ? environment.platform : undefined}
     >
       <head>
         <meta charSet="utf-8" />

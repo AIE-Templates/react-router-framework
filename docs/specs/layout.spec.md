@@ -8,7 +8,7 @@ In the CRM demo, Leads, Deals and Sales report share one area in the single-area
 
 | Layer           | Template implementation           | Responsibility                                                                                                                                          |
 | --------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App Root        | Root route `Layout` and `AppRoot` | The root document provides the title-bar fallback. `AppRoot` supplies the shell identity and composes global providers.                                 |
+| App Root        | Root route `Layout` and `AppRoot` | The root document provides the title-bar fallback. `AppRoot` supplies the application environment and composes global providers.                        |
 | App Shell       | `BasicShell` or `NavigationShell` | Frames the current area and integrates the desktop title bar. `NavigationShell` also hosts the area switcher.                                           |
 | App Area Layout | `AppAreaLayout` in the demo       | Organizes the pages, navigation and controls within the current area. Each product can reuse the template component, adapt it or supply its own layout. |
 
@@ -18,7 +18,7 @@ The shell handles the title bar's layout, drag regions and clearance for native 
 
 ## Environment and rendering (LAY-02)
 
-The root loader supplies the shell for SSR and hydration. A static SPA uses its build-time shell. When root data is unavailable, `AppRoot` uses `WEB_SHELL`. The document exposes `data-shell` and, for desktop shells, `data-platform`.
+The server entry parses the application product in the request UA and supplies the environment through a request-scoped React context. Layout receives it on success, 404 and root loader errors. SSR hydration reads the same token from the browser UA. A static SPA hydrates with `WEB_ENVIRONMENT` and then applies the browser environment. The document exposes `data-environment` and, for desktop, `data-platform` for CSS. The UA is a presentation hint. Native operations require a bridge capability and host validation.
 
 CSS reads Window Controls Overlay (WCO) geometry from `env(titlebar-area-*)` at first paint. When JavaScript needs window-control information, use `navigator.windowControlsOverlay` where available. Read `visible` and `getTitlebarAreaRect()`, and observe `geometrychange` for updates.
 
@@ -28,7 +28,7 @@ Unknown routes return HTTP 404 under SSR. A static SPA hydrates the root route's
 
 | Component         | Contract                                                                                                                                                                                                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AppRoot`         | Requires `children`. Accepts optional `shell` and `managersInitialState`. Read the shell through `useAppEnvironment().shell`.                                                                                                                                                 |
+| `AppRoot`         | Requires `children`. Accepts optional `managersInitialState`. Read the environment through `useAppEnvironment()`.                                                                                                                                                             |
 | `BasicShell`      | Requires `children`. Accepts `headerMode`, `headerMinHeight` and standalone title-bar `title` and `actions`.                                                                                                                                                                  |
 | `NavigationShell` | Adds required `navigation` and optional `navigationLabel` (landmark name, default `App areas`). The narrow-screen trigger reads `Switch area`.                                                                                                                                |
 | `AppAreaLayout`   | Requires `areaId`, `title` and `children`. Accepts header `actions`, `sidebar` / `sidebarTitle`, `auxiliary` / `auxiliaryTitle`, and `contentAs`. Omitted panels occupy no column.                                                                                            |
